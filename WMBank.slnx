@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/WMBank.Api/WMBank.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WMBank.Tests/WMBank.Tests.csproj" />
+  </Folder>
+</Solution>
