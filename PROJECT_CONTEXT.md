@@ -15,4 +15,6 @@ Follow AGENTS.md for stack and security. Use layered modular monolith, controlle
 - Day 3 covers AWS deployment, security and functional tests, documentation, demo and submission. Seek approval before paid resources.
 ## Status
 Maintain [the learning log](docs/learning-log.md) after every milestone following AGENTS.md. Start with [Milestone 1](docs/learning-log.md#milestone-1-foundation).
-Milestone 1 complete. Identity schema applied, Compose and Vite proxy verified, builds and three tests passed. See docs/progress.md and README.md for evidence and startup. All business functionality and cloud integration remain outstanding. Next milestone is authentication and customer profiles.
+Milestones 1 and 2 complete. See [Milestone 2 learning notes](docs/learning-log.md#milestone-2-authentication-and-profiles), docs/progress.md and README.md. Deadline December 20. Identity roles, customer registration, session restoration, logout, own-profile access and three protected React shells are implemented. Staff provisioning is opt-in for Development. Keep .env private and load dev.ps1 before EF or tests. Stop the project API before Windows builds.
+
+Next milestone is banking products and application management. Reuse the authenticated user ID, server role checks and shared CSRF client. KYC, review, notifications, support, AI and AWS remain outstanding. Before production address HTTPS deployment, proxy trust, key persistence, email verification, recovery and MFA.

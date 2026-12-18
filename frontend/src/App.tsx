@@ -1,57 +1,89 @@
 ﻿import { useEffect, useState } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { api, ApiError, explain, type Session } from './api'
+import { AuthForm, ProfileForm } from './Forms'
+import StatusPage from './StatusPage'
 
-type Status = 'Checking' | 'Connected' | 'Unavailable' | 'Unknown'
+const portals = {
+  Customer: { path: '/customer', title: 'WM Personal', label: 'Customer' },
+  BankingOfficer: { path: '/officer', title: 'WM Operations', label: 'Banking officer' },
+  SupportAgent: { path: '/support', title: 'WM Assist', label: 'Support agent' },
+}
 
-async function probe(path: string, signal: AbortSignal): Promise<Status> {
-  try {
-    const response = await fetch('/api/health/' + path, { signal, cache: 'no-store' })
-    const body = await response.text()
-    if (response.ok && body === 'Healthy') return 'Connected'
-    if (response.status === 503 && body === 'Unhealthy') return 'Unavailable'
-  } catch {
-    // An unreachable server cannot report its database state.
+function Workspace() {
+  const [session, setSession] = useState<Session | null>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function restore() {
+    try {
+      setSession(await api<Session>('/auth/me'))
+      setError('')
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setSession(null)
+      else setError(explain(err))
+    }
   }
-  return 'Unknown'
+  useEffect(() => {
+    let active = true
+    api<Session>('/auth/me').then(user => {
+      if (active) setSession(user)
+    }).catch(err => {
+      if (!active) return
+      if (err instanceof ApiError && err.status === 401) setSession(null)
+      else setError(explain(err))
+    })
+    return () => { active = false }
+  }, [])
+
+  async function logout() {
+    setBusy(true)
+    try {
+      await api('/auth/logout', 'POST')
+      setSession(null)
+      setError('')
+    } catch (err) {
+      setError(explain(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const portal = session && portals[session.role]
+  const home = portal ? portal.path : '/login'
+  const redirect = <Navigate to={home} replace />
+  return <>
+    <header className="flex items-center justify-between bg-navy px-[6vw] py-5 text-white">
+      <Link className="font-serif text-3xl no-underline!" to={home}><span className="text-gold">WM</span>Bank</Link>
+      {session && <button className="cursor-pointer underline underline-offset-4" disabled={busy} onClick={logout}>
+        {busy ? 'Signing out…' : 'Sign out'}
+      </button>}
+    </header>
+    {error && <p className="mx-auto max-w-xl" role="alert">{error} <button onClick={restore}>Retry session check</button></p>}
+    {session === undefined ? <p className="p-8 text-center" role="status">{!error && 'Checking session…'}</p> :
+      <Routes>
+        <Route path="/login" element={session ? redirect : <AuthForm key="login" register={false} restore={restore} />} />
+        <Route path="/register" element={session ? redirect : <AuthForm key="register" register restore={restore} />} />
+        <Route path="/customer/profile" element={session?.role === 'Customer' ? <ProfileForm /> : redirect} />
+        {portal && session && <Route path={portal.path} element={
+          <main className="panel">
+            <p className="eyebrow">{portal.label}</p>
+            <h1>{portal.title}</h1>
+            <p className="mb-6 break-all">Signed in as {session.email}</p>
+            {session.role === 'Customer' && <Link className="primary" to="/customer/profile">Edit profile →</Link>}
+          </main>
+        } />}
+        <Route path="*" element={redirect} />
+      </Routes>}
+    <footer className="py-6 text-center text-sm"><Link to="/status">Service status</Link></footer>
+  </>
 }
 
 export default function App() {
-  const [attempt, setAttempt] = useState(0)
-  const [status, setStatus] = useState<Status[]>(['Checking', 'Checking'])
-  useEffect(() => {
-    const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])
-    Promise.all([probe('live', signal), probe('ready', signal)]).then(([api, db]) => {
-      if (!controller.signal.aborted) setStatus([api === 'Unknown' ? 'Unavailable' : api, db])
-    })
-    return () => controller.abort()
-  }, [attempt])
-
-  return (
-    <>
-      <header className="border-b-2 border-gold bg-navy px-6 py-6 text-center font-serif text-3xl text-white">
-        <span className="text-gold">WM</span>Bank
-      </header>
-      <main className="mx-auto mt-16 max-w-lg px-5 sm:mt-28">
-        <h1 className="font-serif text-4xl">Service status</h1>
-        <dl aria-live="polite" className="my-7 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-5 shadow-sm">
-          {['Backend API', 'PostgreSQL'].map((label, i) => (
-            <div key={label} className="flex justify-between gap-2 py-5">
-              <dt>{label}</dt>
-              <dd className={status[i] === 'Connected' ? 'text-emerald-800' : 'text-amber-900'}>
-                {status[i]}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <button className="cursor-pointer rounded-md bg-navy px-5 py-3 text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60"
-          disabled={status[0] === 'Checking'}
-          onClick={() => {
-            setStatus(['Checking', 'Checking'])
-            setAttempt(value => value + 1)
-          }}>
-          {status[0] === 'Checking' ? 'Checking…' : 'Check again'}
-        </button>
-      </main>
-    </>
-  )
+  return <BrowserRouter>
+    <Routes>
+      <Route path="/status" element={<StatusPage />} />
+      <Route path="*" element={<Workspace />} />
+    </Routes>
+  </BrowserRouter>
 }
