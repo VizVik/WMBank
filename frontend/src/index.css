@@ -88,3 +88,22 @@ form [role=status] { background: #ecf8ef; color: #115738; }
   .bank .row { gap: .6rem; }
   .bank .case.grid { grid-template-columns: minmax(0,1fr); }
 }
+
+.bank.console { max-width: 94rem; }
+.support-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
+.support-grid .box { padding: 1.25rem; }
+.support-grid select, .support-grid textarea, .support-grid .field { min-width: 0; width: 100%; }
+.support-grid .row .field { flex: 1 1 9rem; }
+.filters, .ai { display: grid; gap: .8rem; grid-template-columns: minmax(0,1fr); }
+.queue { max-height: 52vh; overflow-y: auto; }
+.queue a { padding-inline: .3rem; }
+.bubble, .context { margin: 1rem 0; padding: 1rem; border-radius: .6rem; background: #f1f5f8; }
+.bubble.Agent { background: #faf6ec; border-left: 2px solid var(--color-gold); }
+.context { border: 1px solid #ccc; background: white; }
+.ai { border-top: 3px solid var(--color-gold); font-size: .95rem; }
+.ai h4 { font-weight: bold; border-top: 1px solid #ddd; padding-top: .8rem; }
+.ai li { margin-bottom: .7rem; }
+.score { display: grid; grid-template-columns: 5rem 1fr auto; align-items: center; text-transform: capitalize; }
+.score meter { width: 90%; }
+@media (min-width: 800px) { .support-grid { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); } .ai { grid-column: 2; } }
+@media (min-width: 1160px) { .console .support-grid { grid-template-columns: 1fr 1.65fr 1.2fr; } .ai { grid-column: 3; } }

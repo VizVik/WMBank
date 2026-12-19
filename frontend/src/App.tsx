@@ -4,6 +4,7 @@ import { api, ApiError, explain, type Session } from './api'
 import { AuthForm, ProfileForm } from './Forms'
 import StatusPage from './StatusPage'
 import { BankingPortal } from './BankingPortal'
+import { Support } from './Support'
 
 const portals = {
   Customer: { path: '/customer', title: 'WM Personal', label: 'Customer' },
@@ -68,13 +69,7 @@ function Workspace() {
         <Route path="/customer/profile" element={session?.role === 'Customer' ? <ProfileForm /> : redirect} />
         {session?.role === 'Customer' && <Route path="/customer/*" element={<BankingPortal officer={false} />} />}
         {session?.role === 'BankingOfficer' && <Route path="/officer/*" element={<BankingPortal officer />} />}
-        {portal && session?.role === 'SupportAgent' && <Route path={portal.path} element={
-          <main className="panel">
-            <p className="eyebrow">{portal.label}</p>
-            <h1>{portal.title}</h1>
-            <p className="mb-6 break-all">Signed in as {session.email}</p>
-          </main>
-        } />}
+        {session?.role === 'SupportAgent' && <Route path="/support/*" element={<Support agent />} />}
         <Route path="*" element={redirect} />
       </Routes>}
     <footer className="py-6 text-center text-sm"><Link to="/status">Service status</Link></footer>

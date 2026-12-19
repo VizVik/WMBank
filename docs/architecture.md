@@ -118,3 +118,46 @@ All paths below start with /api. All writes use the session cookie and a current
 | Customer | POST /notifications/{id}/read or /notifications/read-all | Mark one or all own messages read |
 
 The existing authentication endpoints are GET /auth/csrf, POST /auth/register, POST /auth/login, GET /auth/me and POST /auth/logout. Customers use GET and PUT /profile. Development OpenAPI lists the exact routes.
+
+## Milestones 4 and 5
+
+```mermaid
+erDiagram
+    AspNetUsers ||--o{ Tickets : opens
+    AspNetUsers o|--o{ Tickets : claims
+    Applications o|--o{ Tickets : contextualizes
+    Tickets ||--|{ TicketMessages : contains
+    AspNetUsers ||--o{ TicketMessages : authors
+    Tickets ||--o{ Analyses : records
+    AspNetUsers ||--o{ Analyses : requests
+```
+
+Migration 20261219065330_UpdateProductCopy updates three descriptions. Migration 20261219065542_SupportAndAnalysis adds the above ticket, message and audit tables with restricted foreign keys. Tickets have unique references, an owner, optional bank application and assignee, indexed timestamps and a concurrency UUID. Messages sort by generated sequence. Analyses contain metadata only.
+
+Customers see only their own tickets. Support agents see unassigned tickets and their own claims, including resolved claims. Claiming is self-assignment. A competing agent loses access after the first claim commits. Agents must claim before changing priority, status, replying or analyzing. Officers have no support routes. Customer ownership of linked applications is checked at creation and when projecting the limited product and verification status context.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open
+  Open --> InProgress : Claim
+  InProgress --> AwaitingCustomer : Agent reply or status
+  AwaitingCustomer --> InProgress : Customer reply or agent status
+  InProgress --> Resolved : Agent
+  AwaitingCustomer --> Resolved : Agent
+  Resolved --> Open : Customer reopens and clears assignment
+```
+
+Follow-ups on unclaimed tickets leave them open. Replies cannot change resolved tickets. Priorities are Low, Normal, High and Urgent. Changes require the displayed version and a valid antiforgery token. A 409 indicates stale state or an invalid transition. Refresh before retrying.
+
+| Base path | Methods and suffixes |
+| --- | --- |
+| /api/tickets | GET list, POST create with subject, category, body and optional applicationId |
+| /api/tickets/{id} | GET detail, POST /messages, POST /reopen |
+| /api/support/tickets | GET shared queue filtered by search, status, priority and category |
+| /api/support/tickets/{id} | GET detail, POST /assign, /messages, /status, /priority or /analyze |
+
+Send version in each existing-ticket POST. Messages include body and optionally analysisId for an inserted reply. Status and priority requests add the corresponding enum. Analysis requires explicit agent action and returns a proposal. No banking service or message-sending endpoint is exposed to the model. See [AI design](ai-assistant.md).
+
+## SNS preparation
+
+SNS delivery is deferred. The PostgreSQL inbox remains authoritative. For a later deployment, put sanitized event metadata into a transactional outbox alongside the banking decision. A worker can publish after commit to a restricted topic with bounded retries, event IDs and duplicate-tolerant subscribers. Keep customer identifiers, addresses, decision details and files out of shared events. No outbox, AWS topic, subscriptions or external delivery currently exist.

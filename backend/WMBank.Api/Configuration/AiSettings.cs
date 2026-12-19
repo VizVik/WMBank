@@ -1,0 +1,45 @@
+﻿using Amazon;
+using Amazon.BedrockRuntime;
+using Amazon.Comprehend;
+using WMBank.Api.Interfaces;
+using WMBank.Api.Services;
+
+namespace WMBank.Api.Configuration;
+
+public sealed class AiSettings
+{
+    public string Provider { get; set; } = "Mock";
+    public string Region { get; set; } = "";
+    public string ModelId { get; set; } = "";
+    public int ContextChars { get; set; } = 4000;
+    public int MaxTokens { get; set; } = 900;
+    public int TimeoutSeconds { get; set; } = 25;
+
+    public static void Register(IServiceCollection services, IConfiguration config)
+    {
+        var settings = config.GetSection("AI").Get<AiSettings>() ?? new AiSettings();
+        services.AddSingleton(settings);
+        services.AddScoped<AssistanceService>();
+        if (settings.Provider == "Mock")
+        {
+            services.AddSingleton<ISentimentAnalyzer, MockSentimentAnalyzer>();
+            services.AddSingleton<IGenerativeAssistant, MockAiAssistant>();
+            return;
+        }
+        // Resolve clients only during an explicit request so missing credentials cannot break manual support.
+        RegionEndpoint Region()
+        {
+            if (settings.Provider != "AWS" || string.IsNullOrWhiteSpace(settings.Region))
+                throw new InvalidOperationException("AI provider or region missing.");
+            return RegionEndpoint.GetBySystemName(settings.Region);
+        }
+        services.AddSingleton<IAmazonComprehend>(_ => new AmazonComprehendClient(
+            new AmazonComprehendConfig { RegionEndpoint = Region(), MaxErrorRetry = 1 }));
+        services.AddSingleton<IAmazonBedrockRuntime>(_ => new AmazonBedrockRuntimeClient(
+            new AmazonBedrockRuntimeConfig { RegionEndpoint = Region(), MaxErrorRetry = 1 }));
+        services.AddSingleton<ISentimentAnalyzer>(provider =>
+            new ComprehendSentimentAnalyzer(() => provider.GetRequiredService<IAmazonComprehend>()));
+        services.AddSingleton<IGenerativeAssistant>(provider =>
+            new BedrockAiAssistant(() => provider.GetRequiredService<IAmazonBedrockRuntime>(), settings));
+    }
+}

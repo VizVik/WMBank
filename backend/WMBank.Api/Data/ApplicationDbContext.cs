@@ -13,20 +13,34 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<KycDocument> Documents => Set<KycDocument>();
     public DbSet<ApplicationStatusHistory> StatusHistory => Set<ApplicationStatusHistory>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<SupportTicket> Tickets => Set<SupportTicket>();
+    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
+    public DbSet<AiAnalysisRecord> Analyses => Set<AiAnalysisRecord>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var tickets = builder.Entity<SupportTicket>();
+        tickets.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        tickets.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.AssignedAgentId).OnDelete(DeleteBehavior.Restrict);
+        tickets.HasOne<BankingApplication>().WithMany().HasForeignKey(t => t.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+        tickets.HasMany(t => t.Messages).WithOne().HasForeignKey(m => m.TicketId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<TicketMessage>().HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(m => m.SenderUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<AiAnalysisRecord>().HasOne<SupportTicket>().WithMany()
+            .HasForeignKey(r => r.TicketId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<AiAnalysisRecord>().HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(r => r.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<CustomerProfile>().HasOne(p => p.User).WithOne()
             .HasForeignKey<CustomerProfile>(p => p.UserId);
 
         builder.Entity<BankingProduct>().HasData(
             new BankingProduct { Id = 1, ProductType = ProductType.Savings, Name = "Savings Account",
-                Description = "Practice opening a personal savings account for everyday goals." },
+                Description = "Apply for a personal savings account." },
             new BankingProduct { Id = 2, ProductType = ProductType.Card, Name = "Credit Card",
-                Description = "Request a fictional spending limit for a demonstration card." },
+                Description = "Apply for a credit card and request a credit limit." },
             new BankingProduct { Id = 3, ProductType = ProductType.Loan, Name = "Personal Loan",
-                Description = "Choose a sample loan amount and term for a planned expense." });
+                Description = "Choose your loan amount and repayment term." });
 
         var applications = builder.Entity<BankingApplication>();
         applications.HasOne(a => a.Customer).WithMany().HasForeignKey(a => a.CustomerId).OnDelete(DeleteBehavior.Restrict);

@@ -181,3 +181,70 @@ Injecting IFileStorage is like programming against a C++ abstract base class. Lo
 3. **Why change the application version on a proof update?** The officer's decision depends on the entire set of verified files.
 4. **Why keep history and notifications in one database transaction?** A failed decision should leave neither a misleading history entry nor a customer message.
 5. **Why download through the API?** A private key locates a file. The authenticated role and application query determine who may receive it.
+
+## Milestone 4 customer support
+
+**Essential logic.** A customer owns a ticket and can link only an application they own. Agents can read unassigned tickets and their own claims. Only the claiming agent can reply, analyze, set priority or resolve. Reopening returns a ticket to the shared queue.
+
+**Learn now.** Foreign keys, navigation collections, enum transitions, scoped dependency injection and asynchronous queries. **Recognize** the route attributes and migration designer. **Study later** long-thread paging, concurrent claim load tests and ticket retention policy.
+
+### Four sections to study
+
+1. [Support.cs](../backend/WMBank.Api/Models/Support.cs) defines the ticket as the parent of many messages. [ApplicationDbContext](../backend/WMBank.Api/Data/ApplicationDbContext.cs) maps sender, customer and agent IDs to Identity users. TicketId is the database link. The Messages collection is how C# navigates that link.
+2. [TicketsController](../backend/WMBank.Api/Controllers/TicketsController.cs) gets the customer ID from the authenticated principal. [Tickets.cs](../backend/WMBank.Api/DTOs/Tickets.cs) constrains subjects to 3–140 characters and messages to 2,000.
+3. [TicketService](../backend/WMBank.Api/Services/TicketService.cs) owns the filters, explicit status transitions and version checks. Read Queue, AssignedAsync and ReplyAsync together.
+4. [Support.tsx](../frontend/src/Support.tsx) displays the queue, thread and composer. [SupportController](../backend/WMBank.Api/Controllers/SupportController.cs) provides the agent-only HTTP boundary.
+
+### Follow an agent reply
+
+Press Send reply. The shared client fetches a CSRF token and posts the text, current version and optional analysis ID. The controller checks the agent role and obtains the sender ID from Identity. AssignedAsync checks the queue, assignee and version. ReplyAsync validates any linked suggestion, appends the message and changes status to AwaitingCustomer. One SaveChanges call persists both. React reloads the thread only after success.
+
+A beginner might load any ticket by ID and trust a sender field in the form. That lets someone impersonate an agent. The filtered query and server-supplied sender make the rule apply even to direct HTTP calls. Like a FastAPI dependency, constructor injection supplies TicketService for the request. IQueryable describes a query until an async operation executes it. A nullable Guid? is similar to Python UUID | None or C++ optional. Extra checks cost a query but prevent a link from disclosing someone else's application.
+
+### Two exercises
+
+1. Create a ticket without a linked application. Expect a conversation without a banking context panel.
+2. Claim a ticket, reply, resolve it and reopen as the customer. Expect Open with no assigned agent. The conversation remains intact.
+
+### Five interview questions
+
+1. **Why separate messages from tickets?** A thread has many authors and timestamps while the ticket has one current status.
+2. **Why check the application link twice?** Validate on creation and prevent accidental disclosure if stored relationships become inconsistent.
+3. **What prevents two agents claiming the same ticket?** The original UUID is checked during the database update.
+4. **Why derive the sender from Identity?** A caller can forge JSON fields.
+5. **Why return a ticket to the queue on reopen?** Another available agent can take responsibility while preserving history.
+
+## Milestone 5 hybrid agent assistance
+
+**Essential logic.** An assigned agent requests help and remains responsible for the reply. No generated action can change a banking record or send a message. **Learn now** interfaces, async tasks, validation, local redaction and JSON contracts. **Recognize** AWS configuration and nested SDK request objects. **Study later** model evaluation, policy revision tracking, distributed quotas and event delivery.
+
+### Five sections to study
+
+1. [Assistance.cs interfaces](../backend/WMBank.Api/Interfaces/Assistance.cs) separate sentiment and generation. [AiSettings](../backend/WMBank.Api/Configuration/AiSettings.cs) supplies the selected providers. Like C++ abstract classes or a Python Protocol, each interface describes operations the caller can rely on.
+2. [SupportContextBuilder](../backend/WMBank.Api/Services/SupportContextBuilder.cs) selects fictional policies and removes common sensitive patterns. Grounding means supplying relevant verified facts so the model has less reason to guess.
+3. [AwsProviders](../backend/WMBank.Api/Services/AwsProviders.cs) builds official SDK requests. [MockProviders](../backend/WMBank.Api/Services/MockProviders.cs) implements the same interfaces with deterministic rules. Tests can replace remote dependencies without incurring charges.
+4. [AssistanceService](../backend/WMBank.Api/Services/AssistanceService.cs) orchestrates both calls and checks the [response DTOs](../backend/WMBank.Api/DTOs/Assistance.cs). Read Attempt, Validate and AnalyzeAsync.
+5. [Assistance.tsx](../frontend/src/Assistance.tsx) shows the score meter only for returned scores, checks freshness and inserts editable text. Compare [AiTests](../tests/WMBank.Tests/AiTests.cs) with [SupportTests](../tests/WMBank.Tests/SupportTests.cs).
+
+### Follow Generate assistance
+
+A POST to /api/support/tickets/{id}/analyze checks the role, assignment and current version. The context builder projects allowed facts and bounded, redacted text. Comprehend classifies the latest customer message. Specialized NLP chooses a category from a fixed set. Bedrock creates new text using the selected facts, policies and optional tone label. Separate deadlines let either step return useful results if the other fails. C# await pauses this method while I/O completes, like Python await. CancellationToken lets the caller signal that work should stop.
+
+A tempting shortcut is one prompt containing the entire customer record and a request for a confidence percentage. That discloses unnecessary personal data and could invent scores. WMBank uses only returned sentiment scores and omits them in mock mode. Two calls add latency but provide independent failure handling and provenance.
+
+Serialization turns C# values into JSON text, similar to Python json.dumps. Deserialization uses a declared contract to turn JSON into typed values, like validating json.loads through Pydantic. A schema controls shape. A second check rejects unknown actions and policy IDs. Neither proves the advice is correct. Prompt injection occurs when a message tries to override instructions. Separating trusted system content from untrusted messages, excluding tools and requiring human review limits consequences. Local pattern matching cannot guarantee detection of every secret.
+
+The audit stores metadata. The composer is a separate step. A stale ticket or application version blocks sending an inserted suggestion. Manual support remains available.
+
+### Two exercises
+
+1. In Mock mode ask about an application delay. Generate help and inspect the customer conversation before sending. Expect no new agent message and no numeric sentiment scores.
+2. Run `dotnet test --filter FullyQualifiedName~ManualReplySurvivesProviderFailures`. Expect three passing cases covering each provider failing independently and both failing together.
+
+### Five interview questions
+
+1. **Why two interfaces?** Classification and text generation return different data and can fail independently.
+2. **Can structured JSON eliminate hallucinations?** No. It constrains shape, while facts still need review.
+3. **Why isolate the latest customer message?** An agent's reassuring wording could distort the measured customer tone.
+4. **What does an SDK stub prove?** It checks request construction and response mapping locally. It cannot prove account access or live model quality.
+5. **What would SNS add?** Publish/subscribe lets one event reach authorized operational subscribers. A future transactional outbox could persist delivery work alongside a decision and retry separately. The private customer inbox stays authoritative.

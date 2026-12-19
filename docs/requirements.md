@@ -19,4 +19,17 @@ Enforce ownership, roles and valid transitions on the server. Require verified m
 | Track status | Customer list, timeline, review and reasoned decisions | Approval and rejection timelines in Edge, correction and resubmission in BankingTests |
 | Receive decisions | Persistent scoped inbox, links, read markers and unread count | Edge approval and rejection notices, automated ownership and duplicate prevention |
 
-All five banking requirements are implemented locally. Shared staff review is limited to BankingOfficer. No real transactions or real identity documents are in scope. Support tickets, the four AI capabilities and AWS deployment remain outstanding for the full assessment.
+All five banking requirements are implemented locally. Shared staff review is limited to BankingOfficer. No real transactions or real identity documents are in scope.
+
+## Milestones 4 and 5 assessment traceability
+
+The five local banking outcomes above remain implemented. The four agent capabilities below complete the nine local functional requirements. Live AWS integration remains unverified.
+
+| Agent capability | Implementation | Evidence |
+| --- | --- | --- |
+| Ticket summary | Bedrock Converse field or labelled local template | Mock-mode Edge, SDK stub and schema tests |
+| Suggested response | Editable, optional insertion followed by explicit sending | Edge verified edited text reaches customer only after send |
+| Sentiment | Comprehend DetectSentiment, latest customer message only | Four SDK label mappings and scores tested with stubs. Local Edge showed a mock label without scores |
+| Next-best actions | Ordered, validated suggestions grounded in selected policy IDs | Mock Edge, invalid action and policy tests |
+
+Support tickets, linked application context, assignment, follow-ups, status, priority, resolution and reopening are implemented. Cloud authentication, inference, storage and deployment remain separate tasks.

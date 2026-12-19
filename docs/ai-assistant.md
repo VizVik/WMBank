@@ -1,0 +1,65 @@
+﻿# WM Assist
+
+## Execution boundary
+
+The local default is Mock. The production adapters compile against AWSSDK.Comprehend and AWSSDK.BedrockRuntime 4.1.100.1. No live inference, AWS account access, subscriptions or paid resources were used for this milestone.
+
+```mermaid
+flowchart TD
+  Agent -->|Explicit Analyze POST| Access[Role, assignment and version checks]
+  Access --> Context[Project authorized facts, select policies and redact text]
+  Context -->|Latest customer text| Tone[Comprehend DetectSentiment]
+  Context --> Generate[Bedrock Converse]
+  Tone -->|Optional label| Generate
+  Generate --> Validate[Validate JSON and policy references]
+  Tone --> Review[Agent review]
+  Validate --> Review
+  Review -->|Optional insert and edit| Draft[Reply composer]
+  Draft -->|Explicit send| Messages[Authorized ticket messages]
+```
+
+### Local test mode
+
+In the API PowerShell terminal set `$env:AI__Provider = 'Mock'` before starting the API, or use the checked-in default. The local classifier uses keywords and returns no scores. The local generator uses category, status and policy templates. No local model is running. The interface labels both providers. Use English synthetic requests only.
+
+### AWS configuration for a later approved run
+
+Do not enable paid calls before approval. Use an authorized AWS profile locally and an IAM instance role on EC2. Never put access keys into source code, prompts, frontend variables or logs. These values illustrate an AWS-documented US inference profile, subject to account access and region restrictions.
+
+```powershell
+$env:AI__Provider = 'AWS'
+$env:AI__Region = 'us-east-1'
+$env:AI__ModelId = 'us.anthropic.claude-haiku-4-5-20251001-v1:0'
+$env:AI__ContextChars = '4000'
+$env:AI__MaxTokens = '900'
+$env:AI__TimeoutSeconds = '25'
+# AWS_PROFILE may point at an already authorized named profile.
+```
+
+Restart the API after changes. Use the SDK credential chain. Check [Haiku 4.5 profile and regional routing](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html), [model access and Marketplace prerequisites](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html) and provider onboarding before use. Verify permissions for comprehend:DetectSentiment and bedrock:InvokeModel on the applicable profile and destination models. Confirm allowed cross-region processing and applicable organization policies. Initial schema compilation may require a longer timeout. After approval test one synthetic ticket, confirm returned provider labels, scores, schema and usage against the audit row and verify no automatic reply. Live credentials, access, billing and regional behavior have not been tested.
+
+## Input boundaries and grounding
+
+Only the assigned agent of an unresolved ticket can generate. Eight requests per minute per agent are allowed per API process. Each provider gets its own cancellation deadline, clamped to 1–120 seconds, and the SDK may retry once. One service failure allows the other to finish. No cloud error triggers a mock fallback. Outcomes are Complete, GenerationOnly, SentimentOnly and Unavailable. The agent can always use manual replies on an active claim.
+
+[DetectSentiment](https://docs.aws.amazon.com/comprehend/latest/APIReference/API_DetectSentiment.html) receives at most 1,500 UTF-16 units from the most recent customer message after local filtering, in English. Agent messages are excluded. Comprehend supplies the dominant Positive, Negative, Neutral or Mixed label and its available score vector. Scores are model outputs, not guaranteed probabilities of correctness.
+
+[Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) gets the product, current status, proof type and verification status, optional sentiment label and selected policies as system data. The customer-entered subject, category and up to eight recent customer and agent turns are separately serialized in the user message. Conversation budget is clamped to 500–8,000 characters plus the bounded subject. No application IDs, names from profiles, document bytes, storage keys, raw officer remarks or authentication fields are selected. Common email, phone, identification, account and key patterns are redacted. Messages with secret keywords are withheld. Free text can still contain personal details or obfuscated secrets. Never submit genuine data. Review data handling before live use.
+
+The fictional WMBank policy set in SupportContextBuilder uses category and verified status rules. WM-REVIEW covers pending review, WM-KYC verification, WM-PROOF replacement, WM-FIX corrections, WM-FINAL final decisions, WM-PRODUCT product questions, WM-ACCESS account issues and WM-ESC escalation. This is lightweight policy grounding without embeddings.
+
+## Output and oversight
+
+Prompt wm-support-v1 separates untrusted messages from trusted instructions. The model receives no executable tools. The adapter requests [native JSON schema output](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) with temperature 0.2 and 256–1,800 output tokens. Use a model supporting Converse and this format. Truncated, oversized or malformed responses fail closed. Validation checks required fields, text bounds, one to five numbered actions, allowed CHECK, CLARIFY, UPDATE and ESCALATE codes and unique references from the supplied policies. Structural validation cannot guarantee factual accuracy or prevent all prompt injection. React renders plain text. The agent must check facts and edit before explicit sending.
+
+The UI checks versions after analysis and before insertion. Sending a linked draft rechecks ticket, agent and application version. Refresh if stale. The server records the assisted flag for linked replies. Manual copy and paste cannot be reliably attributed. Audit rows store ticket and agent IDs, versions, providers, model, prompt version, timing, outcome and token counts when returned on successful generation. They contain no full prompt, generated text or raw error payload. Ordinary ticket messages remain in the conversation.
+
+## Synthetic evaluation protocol
+
+AiTests.SyntheticCases checks 12 deterministic examples covering positive thanks, product inquiry, delayed review, mixed feedback, pending proof, unreadable proof, failed login, insufficient context, attempted instruction override, email and number redaction, profile correction and positive status feedback. Assertions cover expected local tone, policy selection, explicit absence of an application, bounded drafts, no approval instruction and an escalation option. Separate tests cover rejected proof and correction context, SDK mapping and malformed outputs. These tests check contracts and selected grounding properties. They cannot measure model accuracy, natural-language faithfulness or the usefulness of a live response.
+
+For live evaluation after approval, compare each summary against only provided facts, check tone and scores, review draft relevance and ordered actions, check cited policies and escalation when details are missing, and flag any instruction following from hostile content. Record reviewer findings separately. No live quality scores are reported.
+
+## Local results · 2026-12-19
+
+All 12 deterministic cases passed their specified assertions. SDK stubs verified four sentiment labels, numeric mapping, schema request structure, malformed and invalid generation rejection and simulated timeouts. Integration tests verified partial and complete provider failures with manual replies. Edge verified labelled local output for a linked rejected savings application, including WM-FINAL guidance, summary, negative tone, editable response and actions. No AWS model quality or real confidence measurements were collected.

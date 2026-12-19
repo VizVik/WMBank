@@ -20,3 +20,13 @@
 - Edge through Vite verified registration, profile completion, two savings drafts with synthetic proofs, submission, officer filtering and review, attachment download, verification and approval, separate rejection, customer timelines, both notices, mark-all-read and support route redirection. Corrections and credit card and loan workflows were exercised through HTTP integration tests.
 - Development startup without demo variables passed with Healthy live and ready checks and HTTP 200 OpenAPI. No temporary databases remained. Verification APIs stopped. See [learning notes](learning-log.md#milestone-3-banking-workflow) and README limitations.
 - Next is customer support ticket management, followed by WM Assist and AWS work.
+
+## Milestone 4 · 2026-12-19
+- Customer ticket list, creation, optional owned application link, replies and reopening. Agents can search, filter, claim, update priority and status, reply and resolve. Scope is limited to unclaimed and self-assigned tickets.
+- Applied UpdateProductCopy and SupportAndAnalysis after migration review. The portal no longer shows assessment wording. Keep using synthetic data only.
+- Verified customer registration, banking approval and rejection regression paths, linked ticket creation, claim, customer-visible edited response and resolution through Edge and Vite. Ownership and concurrent version protections are exercised in integration tests. [Learning entry](learning-log.md#milestone-4-customer-support).
+
+## Milestone 5 · 2026-12-19
+- Comprehend and Bedrock adapters compiled. Local Mock is explicit. Assistance includes tone, summary, editable draft, actions, selected policies and provider metadata. Added bounded context, output validation, partial results, audit metadata and stale-draft protection.
+- Solution build passed with zero warnings and errors. 41 xUnit cases passed, none skipped, including 19 previous cases and 12 synthetic evaluation cases. Frontend lint, TypeScript and Vite build passed. Edge verified the four outputs, mock labelling, final-state grounding, no automatic message, insertion, editing and sending. Isolated tests verified manual replies under partial and total provider failure.
+- No live AWS requests, subscriptions or provisioning. Next is approved AWS account and IAM setup, live inference verification, S3, optional SNS, EC2 deployment, security review and submission. [Learning entry](learning-log.md#milestone-5-hybrid-agent-assistance).

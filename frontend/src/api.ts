@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 export function api<T>(path: string): Promise<T>
-export function api(path: '/applications', method: 'POST', data: { productId: number }): Promise<{ id: string }>
+export function api<T>(path: string, method: 'POST', data: unknown): Promise<T>
 export function api(path: string, method: 'POST' | 'PUT', data?: unknown): Promise<void>
 export async function api(path: string, method = 'GET', data?: unknown): Promise<unknown> {
   const headers = new Headers()
@@ -36,7 +36,7 @@ export async function api(path: string, method = 'GET', data?: unknown): Promise
     }
     throw new ApiError(response.status, message)
   }
-  if (method === 'GET' || (response.status === 201 && response.headers.get('content-type')?.includes('json'))) return response.json()
+  if (response.headers.get('content-type')?.includes('json')) return response.json()
 }
 
 export function explain(error: unknown) {

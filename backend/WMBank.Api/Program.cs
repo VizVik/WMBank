@@ -20,6 +20,8 @@ services.AddControllersWithViews(options =>
     options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
 }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 services.AddScoped<ApplicationWorkflow>();
+services.AddScoped<TicketService>();
+AiSettings.Register(services, builder.Configuration);
 services.AddScoped<DocumentService>();
 services.AddSingleton<IFileStorage, LocalFileStorage>();
 services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
@@ -60,6 +62,9 @@ services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>();
 services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("analysis", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("credentials", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
@@ -99,8 +104,8 @@ else
 }
 
 app.UseRouting();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 var health = app.MapGroup("/api/health").RequireRateLimiting("probes");

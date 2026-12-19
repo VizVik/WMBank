@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import { api } from './api'
 import { date, label, statuses, useAction, useResource, type Notice, type Product, type Summary } from './banking'
 import { ApplicationPage } from './ApplicationPage'
+import { Support } from './Support'
 
 export function BankingPortal({ officer }: { officer: boolean }) {
   const home = officer ? '/officer' : '/customer'
@@ -12,13 +13,13 @@ export function BankingPortal({ officer }: { officer: boolean }) {
   return <main className="bank">
     <div className="mast">
       <div>
-        <p className="eyebrow">Assessment demo · Fictional data only</p>
         <h1>{officer ? 'WM Operations' : 'WM Personal'}</h1>
       </div>
       <nav aria-label="Workspace">
         <NavLink end to={home}>{officer ? 'Review queue' : 'Overview'}</NavLink>
         {!officer && <>
           <NavLink to="/customer/products">Products</NavLink>
+          <NavLink to="/customer/support">Support</NavLink>
           <NavLink to="/customer/inbox">Inbox <Unread key={location.key} /></NavLink>
           <NavLink to="/customer/profile">Edit profile</NavLink>
         </>}
@@ -27,6 +28,7 @@ export function BankingPortal({ officer }: { officer: boolean }) {
     <Routes key={location.key}>
       <Route index element={<Overview officer={officer} />} />
       {!officer && <Route path="products" element={<Catalog />} />}
+      {!officer && <Route path="support/*" element={<Support agent={false} />} />}
       {!officer && <Route path="inbox" element={<Inbox refresh={refresh} />} />}
       <Route path="applications/:id" element={<ApplicationPage officer={officer} refresh={refresh} />} />
       <Route path="*" element={<Navigate to={home} replace />} />
@@ -81,16 +83,14 @@ function Catalog() {
   if (!data) return <p role="status">{error || 'Loading products…'}</p>
   return <>
     <h2>Choose a product</h2>
-    <p>These are assessment examples. No accounts are opened or funds issued.</p>
     {action.error && <p role="alert">{action.error}</p>}
     {!data.length && <p>No products are currently available.</p>}
     <div className="tiles">
       {data.map(product => <section className="box grid gap-4" key={product.id}>
         <h3>{product.name}</h3>
         <p>{product.description}</p>
-        <small>Synthetic files required — {product.requiredDocuments.map(label).join(', ')}</small>
         <button className="primary self-end" disabled={action.busy} onClick={() => action.run(async () => {
-          const draft = await api('/applications', 'POST', { productId: product.id })
+          const draft = await api<{ id: string }>('/applications', 'POST', { productId: product.id })
           navigate('/customer/applications/' + draft.id)
         })}>Start {product.name} draft</button>
       </section>)}

@@ -1,5 +1,5 @@
 # WMBank
-WMBank is an assessment demonstration. Use synthetic data and synthetic documents only. Milestone 3 covers registration through application decisions and persistent notifications. No money moves, accounts open or credit is issued.
+WMBank is an assessment demonstration. Use synthetic data and synthetic documents only. The application includes customer banking workflows, persistent notifications, support tickets and agent-reviewed assistance. No money moves, accounts open or credit is issued.
 
 ## Local setup
 Use PowerShell at the Git root with .NET SDK 10, Node 26, npm 11 and Docker Desktop running Linux containers. The first command creates an ignored .env if absent and loads it into this shell. Use simple unquoted values. Keep the password stable while the volume exists.
@@ -68,3 +68,14 @@ Identity tests create, migrate and remove a unique wmbank_test_ database on loca
 HTTP cookies are allowed for loopback development only. Deployment requires HTTPS, trusted proxy configuration and durable data protection keys. Registration reports duplicate emails. Login failures are generic, with a 15-minute lockout after five failures. Registration and login share 20 requests per IP per minute. Session cookies have a 30-minute sliding lifetime. Email verification, password recovery, MFA and immediate revocation of copied cookies remain deferred.
 
 See [architecture](docs/architecture.md), [requirements](docs/requirements.md), [learning log](docs/learning-log.md#milestone-2-authentication-and-profiles) and [progress](docs/progress.md).
+
+## Customer support and WM Assist
+
+Run the migrations and start both servers as above. The API defaults to Mock. No AWS keys or paid calls are needed. For a local walkthrough use separate browser profiles or sign out between roles.
+
+1. At /customer/support select New ticket. Choose a category, optionally link your own application, enter a subject and a short message, then create the ticket.
+2. Sign in as SupportAgent at /login. At /support search by subject, open the ticket, inspect the linked status and claim it. Only the assigned agent can analyze or edit.
+3. Generate assistance. Inspect the provider labels, sentiment, summary, policies and actions. Local rules return no numeric scores. Insert the draft, edit it and choose Send reply. Manual typing works independently.
+4. Return as the customer to read the response and follow up. Refresh to see later activity. The agent can resolve the ticket and the customer can reopen it.
+
+Use `$env:AI__Provider = 'Mock'` in the API shell to select local providers explicitly. See [hybrid AI setup](docs/ai-assistant.md) for AWS settings and limitations. The [support API and diagrams](docs/architecture.md#milestones-4-and-5) describe the shared queue. SNS, S3 and deployment are deferred.
