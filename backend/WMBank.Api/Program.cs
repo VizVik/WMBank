@@ -7,11 +7,23 @@ using WMBank.Api.Configuration;
 using WMBank.Api.Data;
 using WMBank.Api.Models;
 using WMBank.Api.Services;
+using WMBank.Api.Interfaces;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
-services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<WorkflowErrorFilter>();
+    options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
+}).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+services.AddScoped<ApplicationWorkflow>();
+services.AddScoped<DocumentService>();
+services.AddSingleton<IFileStorage, LocalFileStorage>();
+services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = builder.Configuration.GetValue<long>("Storage:MaxBytes", 5242880) + 65536);
 services.AddScoped<CustomerRegistration>();
 services.AddScoped<IdentitySetup>();
 var cookiePolicy = builder.Environment.IsDevelopment()

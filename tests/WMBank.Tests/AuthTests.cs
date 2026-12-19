@@ -15,6 +15,7 @@ public sealed class AuthDatabase : IAsyncLifetime
     private readonly string database = "wmbank_test_" + Guid.NewGuid().ToString("N");
     private readonly DbContextOptions<ApplicationDbContext> options;
     public WebApplicationFactory<Program> Factory { get; }
+    public string Storage { get; } = Path.Combine(Path.GetTempPath(), "wm-test-" + Guid.NewGuid().ToString("N"));
     public string Password { get; } = Guid.NewGuid().ToString("N") + "Aa1!";
 
     public AuthDatabase()
@@ -36,6 +37,7 @@ public sealed class AuthDatabase : IAsyncLifetime
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Development");
+            host.UseSetting("Storage:Root", Storage);
             host.UseSetting("ConnectionStrings:Default", connection.ConnectionString);
             foreach (var role in new[] { Roles.SupportAgent, Roles.BankingOfficer })
             {
@@ -54,6 +56,7 @@ public sealed class AuthDatabase : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await Factory.DisposeAsync();
+        if (Directory.Exists(Storage)) Directory.Delete(Storage, recursive: true);
         await using var db = new ApplicationDbContext(options);
         if (db.Database.GetDbConnection().Database == database)
             await db.Database.EnsureDeletedAsync();

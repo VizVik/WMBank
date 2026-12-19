@@ -12,6 +12,7 @@ export class ApiError extends Error {
 }
 
 export function api<T>(path: string): Promise<T>
+export function api(path: '/applications', method: 'POST', data: { productId: number }): Promise<{ id: string }>
 export function api(path: string, method: 'POST' | 'PUT', data?: unknown): Promise<void>
 export async function api(path: string, method = 'GET', data?: unknown): Promise<unknown> {
   const headers = new Headers()
@@ -19,11 +20,11 @@ export async function api(path: string, method = 'GET', data?: unknown): Promise
     // Request a token bound to the current cookie, even after a login or logout.
     const { token } = await api<{ token: string }>('/auth/csrf')
     headers.set('X-CSRF-TOKEN', token)
-    headers.set('Content-Type', 'application/json')
+    if (!(data instanceof FormData)) headers.set('Content-Type', 'application/json')
   }
   const response = await fetch('/api' + path, {
     method, headers, credentials: 'same-origin', cache: 'no-store',
-    body: JSON.stringify(data),
+    body: data instanceof FormData ? data : JSON.stringify(data),
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
@@ -35,7 +36,7 @@ export async function api(path: string, method = 'GET', data?: unknown): Promise
     }
     throw new ApiError(response.status, message)
   }
-  if (method === 'GET') return response.json()
+  if (method === 'GET' || (response.status === 201 && response.headers.get('content-type')?.includes('json'))) return response.json()
 }
 
 export function explain(error: unknown) {

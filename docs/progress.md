@@ -12,3 +12,11 @@
 - Solution build passed with zero warnings and errors. All 11 tests passed, including the original three health tests. Authentication tests used an isolated PostgreSQL database. Frontend lint and production build passed.
 - Headless Edge verified Vite probes, registration, login, refresh, saved city after reload, mobile profile width, role redirects, both demo staff sign-ins and logout on an isolated database. The first attempt reached Vite before API readiness. Waiting for readiness resolved it.
 - Loopback HTTP is development-only. Production HTTPS setup, proxy trust, durable keys, MFA, email verification and recovery remain deferred. See [learning notes](learning-log.md#milestone-2-authentication-and-profiles). Next up are banking products and application management.
+
+## Milestone 3 · 2026-12-19
+- Confirmed the two existing demo role memberships. Old failure codes were discarded, so the historical cause remains unknown. Development now reports safe Identity codes. Isolated tests verified invalid password diagnostics, repeat provisioning and refusal to promote a customer.
+- Applied 20261219050425_BankingWorkflow. Five new tables, three seeded products, private synthetic KYC, shared officer review, correction and resubmission, concurrency protection, status history and a scoped inbox. No pending EF model changes.
+- Solution build passed with zero warnings and errors. All 19 xUnit tests passed, including all 11 earlier tests. Frontend lint, TypeScript and Vite build passed. Automated tests used temporary PostgreSQL databases and private storage.
+- Edge through Vite verified registration, profile completion, two savings drafts with synthetic proofs, submission, officer filtering and review, attachment download, verification and approval, separate rejection, customer timelines, both notices, mark-all-read and support route redirection. Corrections and credit card and loan workflows were exercised through HTTP integration tests.
+- Development startup without demo variables passed with Healthy live and ready checks and HTTP 200 OpenAPI. No temporary databases remained. Verification APIs stopped. See [learning notes](learning-log.md#milestone-3-banking-workflow) and README limitations.
+- Next is customer support ticket management, followed by WM Assist and AWS work.

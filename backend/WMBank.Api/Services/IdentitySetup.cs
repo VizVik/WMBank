@@ -33,6 +33,8 @@ public sealed class IdentitySetup(ApplicationDbContext db, RoleManager<IdentityR
         if (email is null && password is null) return;
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException($"Set both email and password for {role}.");
+        if (password.Length > 128 || email.Length > 254)
+            throw new InvalidOperationException($"Use login-compatible lengths for {role} (email ≤ 254, password ≤ 128).");
 
         var existing = await users.FindByEmailAsync(email);
         if (existing is not null)
@@ -45,14 +47,27 @@ public sealed class IdentitySetup(ApplicationDbContext db, RoleManager<IdentityR
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         var user = new ApplicationUser { Email = email, UserName = email };
-        EnsureSuccess(await users.CreateAsync(user, password));
-        EnsureSuccess(await users.AddToRoleAsync(user, role));
+        EnsureSuccess(await users.CreateAsync(user, password), $"create {role}");
+        EnsureSuccess(await users.AddToRoleAsync(user, role), $"assign {role}");
         await transaction.CommitAsync();
     }
 
-    private static void EnsureSuccess(IdentityResult result)
+    private void EnsureSuccess(IdentityResult result, string operation = "create role")
     {
-        if (!result.Succeeded)
-            throw new InvalidOperationException("Identity setup failed. Check demo credentials and password policy.");
+        if (result.Succeeded) return;
+        if (!environment.IsDevelopment())
+            throw new InvalidOperationException("Identity setup failed.");
+
+        // Identity descriptions can echo email addresses. Only expose fixed policy messages.
+        var errors = result.Errors.Select(error => error.Code switch
+        {
+            "PasswordTooShort" or "PasswordRequiresDigit" or "PasswordRequiresLower"
+                or "PasswordRequiresUpper" or "PasswordRequiresNonAlphanumeric"
+                or "PasswordRequiresUniqueChars" => $"{error.Code} ({error.Description})",
+            "DuplicateEmail" or "DuplicateUserName" => $"{error.Code} (account already exists)",
+            "InvalidEmail" or "InvalidUserName" => $"{error.Code} (check address format)",
+            _ => error.Code
+        });
+        throw new InvalidOperationException($"Identity setup failed to {operation}. {string.Join(", ", errors)}");
     }
 }

@@ -50,3 +50,41 @@ form, .field { display: grid; gap: 1.2rem; min-width: 0; }
 form [role=status] { background: #ecf8ef; color: #115738; }
 @media (min-width: 760px) { .entry { grid-template-columns: 43% 57%; } }
 @media (max-width: 759px) { .seal { display: none; } }
+
+.bank { max-width: 74rem; width: 92%; margin: 2.5rem auto; overflow-wrap: anywhere; }
+.bank h1, .bank h2, .bank h3 { font: 2.75rem/1.15 Georgia, serif; margin: .4rem 0; }
+.bank h2 { font-size: 2rem; }
+.bank h3 { font-size: 1.45rem; margin-bottom: 1rem; }
+.mast, .bank .row, .bank nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.mast { border-bottom: 2px solid var(--color-gold); margin-bottom: 2rem; padding-bottom: 1.2rem; }
+.bank nav a { text-decoration: none; padding: .4rem; }
+.bank nav .active { font-weight: 700; border-bottom: 2px solid #936d27; }
+.box { min-width: 0; background: white; border: 1px solid #e3e1da; border-radius: .8rem; padding: clamp(1rem, 3vw, 1.7rem); margin: 1rem 0; }
+.tiles, .detail-grid { display: grid; gap: 1.2rem; }
+.tiles strong { display: block; font: 2.5rem Georgia, serif; margin-top: .5rem; }
+.bank .case { display: block; border-top: 1px solid #dddcd7; padding: 1rem 0; margin-top: 1rem; text-decoration: none; }
+.bank .case.row { display: flex; }
+.bank .case.grid { display: grid; }
+.bank a.case:hover { background: #f7f6f1; }
+.badge { background: #e9eff6; border-radius: 2rem; padding: .35rem .7rem; font: 600 .8rem system-ui; }
+.badge.Approved, .badge.Verified { background: #e0f3eb; color: #10563a; }
+.badge.NeedsCorrection, .badge.Pending { background: #fcf1d9; color: #795310; }
+.badge.Rejected { color: #892818; background: #fff0ed; }
+.bank button:not(.primary), .bank select, .bank textarea { border: 1px solid #8191a1; border-radius: .4rem; padding: .7rem; }
+.bank button { cursor: pointer; }
+.bank button:hover:enabled:not(.primary) { background: #ebf2f9; }
+.bank button:disabled { opacity: .55; cursor: not-allowed; }
+.bank input::file-selector-button { background: #eaf0f7; padding: .5rem; margin-right: .6rem; cursor: pointer; }
+.timeline li { border-left: 2px solid var(--color-gold); padding: 0 0 1.25rem 1rem; }
+.bank small { color: #50647b; }
+.bank [role=alert], .bank [role=status] { position: sticky; top: .5rem; background: #fff2d9; padding: 1rem; z-index: 1; }
+@media (min-width: 800px) {
+  .tiles { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .detail-grid { grid-template-columns: 1.8fr 1fr; }
+}
+@media (max-width: 799px) {
+  .tiles { gap: 0; }
+  .bank nav { gap: .3rem; }
+  .bank .row { gap: .6rem; }
+  .bank .case.grid { grid-template-columns: minmax(0,1fr); }
+}

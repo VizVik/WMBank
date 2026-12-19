@@ -132,3 +132,52 @@ The sibling request to `/live` skips every registered check. Both endpoints use 
 3. **Why hash passwords with a salt?** A unique salt makes equal passwords produce different hashes and limits reuse of precomputed guesses.
 4. **Why does login change the CSRF token requirement?** The anonymous token belongs to a different principal. The next write needs a token for the signed-in user.
 5. **What happens if saving the profile fails?** The transaction never commits. Earlier Identity user and role writes roll back with the profile.
+
+## Milestone 3 banking workflow
+
+**Goal** — Explain how WMBank prevents one officer from approving a stale version of a customer's application.
+
+| Priority | Study focus |
+| --- | --- |
+| Essential business logic | Who owns the case, who can decide it, when editing is allowed, which fields and proofs are required, and what customers see after a decision |
+| C# and .NET | Enums, switch expressions, LINQ All and Any, typed DTOs, streams, dependency injection, foreign keys and optimistic concurrency |
+| Boilerplate to recognize | Controller route attributes, generated migration designer, EF indexes and JSON enum converter |
+| Later study | Transaction isolation, file recovery after a crash, malware scanning, object storage policies and queue pagination |
+
+### Five sections to study
+
+1. [Banking.cs](../backend/WMBank.Api/Models/Banking.cs) defines the entities and enum values. [ApplicationDbContext](../backend/WMBank.Api/Data/ApplicationDbContext.cs) maps relationships and seeds products. One product can appear on many applications. ProductId is the foreign key that connects a case to its product. A unique pair of application ID and proof type prevents duplicate document slots.
+2. [ApplicationsController](../backend/WMBank.Api/Controllers/ApplicationsController.cs) and [OfficerController](../backend/WMBank.Api/Controllers/OfficerController.cs) check roles and choose the correct query. [BankingDtos](../backend/WMBank.Api/DTOs/BankingDtos.cs) restricts inputs and hides storage keys. Compare the form in [ApplicationPage](../frontend/src/ApplicationPage.tsx) with server validation.
+3. [ApplicationWorkflow](../backend/WMBank.Api/Services/ApplicationWorkflow.cs) contains SubmitAsync, DecideAsync, TransitionAsync and SaveAsync. Read them in that order. [WorkflowErrorFilter](../backend/WMBank.Api/Services/WorkflowError.cs) turns rule failures into safe HTTP results.
+4. [DocumentService](../backend/WMBank.Api/Services/DocumentService.cs) validates and replaces files. [IFileStorage](../backend/WMBank.Api/Interfaces/IFileStorage.cs) describes the operations. [LocalFileStorage](../backend/WMBank.Api/Services/LocalFileStorage.cs) implements them and [DocumentsController](../backend/WMBank.Api/Controllers/DocumentsController.cs) checks access before sending attachments.
+5. [NotificationsController](../backend/WMBank.Api/Controllers/NotificationsController.cs) filters messages by the signed-in ID. [BankingPortal](../frontend/src/BankingPortal.tsx) displays real counts, the inbox and shared queue. [BankingTests](../tests/WMBank.Tests/BankingTests.cs) exercises the complete workflow.
+
+### Trace one approval
+
+1. A first attempt might use `application.Status = "Approved";`. A typo could create an unknown state. Even a perfectly spelled assignment could approve a draft, ignore rejected proofs and leave no trail.
+2. The UI confirms approval and the shared client obtains a CSRF token. It POSTs the displayed version and optional reason to /api/officer/applications/{id}/approve. Authentication and the officer role guard run before the action. Hiding a button alone would leave the endpoint callable.
+3. OfficerApplication loads a non-draft case from the shared queue. Customers use CustomerApplication, which also checks their ID. This is resource authorization, the question of whether this person can access this specific row.
+4. DecideAsync accepts only a permitted decision from UnderReview. An enum works like Python Enum or C++ enum class. It names possible states. A state machine adds rules about the moves between them. The condition `is not (Draft or NeedsCorrection)` is a C# pattern similar to Python's `not in` test.
+5. For approval, All asks whether every required type has a matching verified document. Any looks for that match, like Python's any or C++ std::any_of. Counting two files would miss a rejection. The server also checks field bounds through validation attributes, similar to FastAPI with Pydantic. Drafts may be incomplete, so SubmitAsync checks completeness separately.
+6. TransitionAsync records the previous state, new state, time, actor and reason, then adds an inbox row. The audit trail explains the change. The persistent notification tells the customer about it even after logout. A temporary React toast would disappear on refresh.
+7. SaveAsync checks the version the officer saw and assigns a new UUID. EF also checks the original version when updating the database. If two officers race, only the first update can match. The other gets 409 and must reload. This is optimistic concurrency. It avoids holding a database lock while a person reads a document, at the cost of handling retries.
+8. EF wraps that SaveChanges call in one transaction. A failed update rolls back the accompanying history and notification inserts. Success returns 204. React reloads the details, and the customer sees the decision on the next inbox request.
+
+### Why uploads take a different path
+
+A beginner might save the file under its original name. Two names could collide or contain path components. The browser sends FormData as multipart data, with separate version and file parts. The browser sets the boundary. ASP.NET Core binds IFormFile. The service checks extension, MIME, length and signature, then copies a stream under a generated key. Think of a stream as Python's binary file object or a C++ input stream. The code can copy bytes without reading the entire document into its own array. Framework multipart binding can still buffer data.
+
+Injecting IFileStorage is like programming against a C++ abstract base class. Local disk is fast to demonstrate. A future private S3 provider can implement the same read, write and delete methods but needs cloud permissions and network error handling. Neither filesystem nor S3 shares the SQL transaction. Keep the previous object until the new record commits and attempt cleanup on failure. A crash can still leave an orphan.
+
+### Two exercises
+
+1. With synthetic files, reject the identity proof and request correction. As the customer try resubmitting without replacing it. Expect a validation error. Replace the proof, confirm Pending and resubmit. The earlier correction stays in the timeline.
+2. Open one under-review demo case in two officer tabs. Verify a pending document in the first. Use the second tab's stale version to verify the other pending document. Expect 409. Reload the second tab to see the current state.
+
+### Five interview questions
+
+1. **Does an enum enforce the workflow?** It identifies statuses. The service checks the transitions, permissions and prerequisites.
+2. **Why validate twice?** Browser validation helps users. Server checks enforce the rules even when callers bypass the page.
+3. **Why change the application version on a proof update?** The officer's decision depends on the entire set of verified files.
+4. **Why keep history and notifications in one database transaction?** A failed decision should leave neither a misleading history entry nor a customer message.
+5. **Why download through the API?** A private key locates a file. The authenticated role and application query determine who may receive it.

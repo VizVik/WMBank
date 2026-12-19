@@ -14,7 +14,7 @@ async function probe(path: string, signal: AbortSignal): Promise<Status> {
   return 'Unknown'
 }
 
-export default function App() {
+export default function StatusPage() {
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<Status[]>(['Checking', 'Checking'])
   useEffect(() => {

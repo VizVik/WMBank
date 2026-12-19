@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { api, ApiError, explain, type Session } from './api'
 import { AuthForm, ProfileForm } from './Forms'
 import StatusPage from './StatusPage'
+import { BankingPortal } from './BankingPortal'
 
 const portals = {
   Customer: { path: '/customer', title: 'WM Personal', label: 'Customer' },
@@ -65,12 +66,13 @@ function Workspace() {
         <Route path="/login" element={session ? redirect : <AuthForm key="login" register={false} restore={restore} />} />
         <Route path="/register" element={session ? redirect : <AuthForm key="register" register restore={restore} />} />
         <Route path="/customer/profile" element={session?.role === 'Customer' ? <ProfileForm /> : redirect} />
-        {portal && session && <Route path={portal.path} element={
+        {session?.role === 'Customer' && <Route path="/customer/*" element={<BankingPortal officer={false} />} />}
+        {session?.role === 'BankingOfficer' && <Route path="/officer/*" element={<BankingPortal officer />} />}
+        {portal && session?.role === 'SupportAgent' && <Route path={portal.path} element={
           <main className="panel">
             <p className="eyebrow">{portal.label}</p>
             <h1>{portal.title}</h1>
             <p className="mb-6 break-all">Signed in as {session.email}</p>
-            {session.role === 'Customer' && <Link className="primary" to="/customer/profile">Edit profile →</Link>}
           </main>
         } />}
         <Route path="*" element={redirect} />
