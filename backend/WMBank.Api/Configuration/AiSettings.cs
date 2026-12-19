@@ -11,6 +11,9 @@ public sealed class AiSettings
     public string Provider { get; set; } = "Mock";
     public string Region { get; set; } = "";
     public string ModelId { get; set; } = "";
+    public string SentimentProvider { get; set; } = "Comprehend";
+    public string? SentimentModelId { get; set; }
+    public bool NativeSchema { get; set; } = true;
     public int ContextChars { get; set; } = 4000;
     public int MaxTokens { get; set; } = 900;
     public int TimeoutSeconds { get; set; } = 25;
@@ -37,8 +40,12 @@ public sealed class AiSettings
             new AmazonComprehendConfig { RegionEndpoint = Region(), MaxErrorRetry = 1 }));
         services.AddSingleton<IAmazonBedrockRuntime>(_ => new AmazonBedrockRuntimeClient(
             new AmazonBedrockRuntimeConfig { RegionEndpoint = Region(), MaxErrorRetry = 1 }));
-        services.AddSingleton<ISentimentAnalyzer>(provider =>
-            new ComprehendSentimentAnalyzer(() => provider.GetRequiredService<IAmazonComprehend>()));
+        services.AddSingleton<ISentimentAnalyzer>(provider => settings.SentimentProvider switch
+        {
+            "Bedrock" => new BedrockSentimentAnalyzer(() => provider.GetRequiredService<IAmazonBedrockRuntime>(), settings),
+            "Comprehend" => new ComprehendSentimentAnalyzer(() => provider.GetRequiredService<IAmazonComprehend>()),
+            _ => throw new InvalidOperationException("Select Bedrock or Comprehend for sentiment.")
+        });
         services.AddSingleton<IGenerativeAssistant>(provider =>
             new BedrockAiAssistant(() => provider.GetRequiredService<IAmazonBedrockRuntime>(), settings));
     }

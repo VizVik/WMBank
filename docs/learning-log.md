@@ -248,3 +248,67 @@ The audit stores metadata. The composer is a separate step. A stale ticket or ap
 3. **Why isolate the latest customer message?** An agent's reassuring wording could distort the measured customer tone.
 4. **What does an SDK stub prove?** It checks request construction and response mapping locally. It cannot prove account access or live model quality.
 5. **What would SNS add?** Publish/subscribe lets one event reach authorized operational subscribers. A future transactional outbox could persist delivery work alongside a decision and retry separately. The private customer inbox stays authoritative.
+
+## Milestone 6A AWS adapters and deployment
+
+**Essential behavior.** A customer can only download an authorized document. The database decision and inbox must survive a failed operational signal. The selected sentiment provider must be visible and a failed cloud request cannot silently become a simulated result.
+
+**Learn now.** ASP.NET Core dependency injection, SDK clients, temporary credentials, asynchronous streams and graceful degradation. **Recognize** the container build stages, nested SDK request objects and proxy options. **Study later** credential refresh internals, encryption key rotation, multi-host failover and durable event delivery.
+
+### Five sections to study
+
+1. [AiSettings.Register](../backend/WMBank.Api/Configuration/AiSettings.cs) selects providers. [BedrockSentimentAnalyzer.AnalyzeAsync](../backend/WMBank.Api/Services/AwsProviders.cs) checks for one allowed label. A model could invent a percentage, so this provider returns null for every score. Separate sentiment and drafting calls keep partial results possible but can cost more.
+2. [CloudServices.Register](../backend/WMBank.Api/Configuration/CloudServices.cs) supplies IFileStorage and IDecisionEvents. Hardcoding a cloud client inside the controller would force even unit tests to manage AWS configuration. The interface is like a C++ abstract class or Python Protocol. ASP.NET Core injects a concrete instance much like FastAPI Depends. Func<T> is a callable that resolves a client on demand.
+3. [S3FileStorage.WriteAsync](../backend/WMBank.Api/Services/S3FileStorage.cs) maps the opaque ID to a private object. A bucket is a named container, an object is the stored bytes and a key is its address. Using a customer's filename risks collisions and reveals information. A generated key and conditional write avoid overwrites. A Stream works like a binary Python file. await lets other requests run while the SDK transfers bytes.
+4. [ApplicationWorkflow.DecideAsync](../backend/WMBank.Api/Services/ApplicationWorkflow.cs) calls [SnsDecisionEvents.PublishAsync](../backend/WMBank.Api/Services/DecisionEvents.cs) after persistence. In publish/subscribe messaging, a publisher sends one event to a topic. Subscribers receive copies. Publishing before commit could announce a decision that rolled back. Publishing afterward avoids that error but a crash can lose the signal. This trade-off is acceptable only because the customer inbox is durable. Logging a failure and preserving the committed decision is graceful degradation.
+5. [Program.cs](../backend/WMBank.Api/Program.cs) configures persistent keys, a migration command, the HTTPS proxy boundary and SPA fallback. [Dockerfile](../Dockerfile) builds images, which are packaged files and instructions. A container is a running instance. A volume stores data beyond that instance. Without the key volume, replacing the API could make existing login cookies unreadable.
+
+### Trace an authorized download
+
+The browser requests a document over HTTPS. Caddy is a reverse proxy, the public entry point that terminates TLS and forwards to the private API. ASP.NET accepts forwarded headers from one configured address so an arbitrary client cannot supply its own trusted scheme. Identity checks the cookie. DocumentsController checks the role and the application query checks access. S3FileStorage validates the key, checks bucket privacy and requests the stream. MVC sends an attachment and disposes the stream. The local provider uses a file instead. No public S3 URL is needed.
+
+The AWS SDK handles service requests and signing. Its credential provider chain checks available credential sources. A named temporary profile works on a developer machine. An EC2 instance role supplies rotating credentials through metadata. IAM permissions specify what those credentials allow. Hardcoding a permanent key would complicate rotation and expose every resource that key could access if committed. Least privilege narrows actions and resources, for example allowing GetObject on one kyc/ prefix without ListBucket or permission to change bucket policy.
+
+### Two exercises
+
+1. Run `dotnet test --filter FullyQualifiedName~CloudTests` with dev.ps1 loaded and local PostgreSQL running. Expect six passing cases and no AWS traffic. Inspect the second database context in the SNS test to see why the event can only be sent after commit.
+2. In the isolated local production stack sign in, recreate only the API using `docker @dc up -d --wait --force-recreate --no-deps api`, then refresh the page. Expect the same session and profile because the key ring and database persist.
+
+### Five interview questions
+
+1. **Why use an instance role?** The SDK can obtain renewable credentials without baking a secret into the image.
+2. **Does a random object key authorize a download?** No. The controller must still check the caller's role and access to that application.
+3. **What does SNS success establish?** The topic accepted the request. It does not prove every subscriber processed it.
+4. **Why trust just one proxy?** Forwarded headers can influence client IP and HTTPS detection. Only the known ingress should supply them.
+5. **Why separate liveness and readiness?** A process can answer requests while PostgreSQL is offline. Restarting the API alone will not restore its database.
+
+## Milestone 7 review and staff setup
+
+**Essential behavior.** A staff login is a privileged operation. A role dropdown at registration would let anyone become an officer. Automatically adding a role to a matching email would elevate a customer who registered first. Instead an operator supplies a permitted role and pipes credentials to a short-lived process. Existing matching accounts stay unchanged. Conflicts fail. This reuses Identity and avoids another public endpoint. It requires trusted host access and is unsuitable for routine password resets.
+
+**Study these five sections in order**
+
+1. [App.tsx · currentSession](../frontend/src/App.tsx) translates 401 to signed out. Catching every failure as signed out would hide outages. The typed role map replaces unused display metadata.
+2. [Program.cs · provision-staff branch](../backend/WMBank.Api/Program.cs) resolves a scoped service and exits before HTTP startup. A separate admin site would add permissions, maintenance and attack surface.
+3. [IdentitySetup · ProvisionStaffAsync](../backend/WMBank.Api/Services/IdentitySetup.cs) checks the role allowlist, calls UserManager and commits user and role together. Failure before commit rolls back both.
+4. [ApplicationWorkflow · Detail and DecideAsync](../backend/WMBank.Api/Services/ApplicationWorkflow.cs) names response sections instead of nesting constructors. A direct assignment like `application.Status = "Approved";` cannot express the enum type, authorized officer, UnderReview prerequisite, verified proofs or actor, reason and timestamp. The controller and workflow enforce those separately.
+5. [ProvisioningTests · ProvisioningIsRepeatableAndCannotPromoteCustomers](../tests/WMBank.Tests/ProvisioningTests.cs) exercises repeated initialization, disallowed roles, safe error messages and an email collision.
+
+**Request trace.** Refreshing /officer starts Workspace. The shared client sends the protected cookie to GET /api/auth/me via Caddy. Identity authenticates the principal. AuthController returns session details. React uses the role map to render the officer portal. The queue request still requires officer authorization and excludes drafts in the database query.
+
+**C# and .NET to learn.** A scope lends one group of services to an operation, like FastAPI request dependencies. `await using` releases resources even on failure, like Python async with or C++ RAII with asynchronous cleanup. The pattern `is not (Roles.BankingOfficer or Roles.SupportAgent)` rejects everything outside two constants. JavaScript Promise and C# Task both represent an eventual result. A TypeScript Record requires a path for every known role.
+
+**Recognize** host startup, service registration and xUnit fixture wiring. **Study later** how persistent Data Protection keys keep cookies valid after container replacement and why only the configured proxy can forward HTTPS information.
+
+**Practice on disposable data**
+
+1. Run the operator command twice for one staff email with different valid passwords. Only the first password should work.
+2. Sign out and refresh /officer. Expect /login. Compare with an unavailable API, which should show a retry message.
+
+**Interview checks**
+
+1. Why stdin? It keeps password values out of command arguments. The operator still needs a trusted terminal.
+2. Why a transaction? A failed assignment must not leave a half-created staff account.
+3. Why keep the database version check? A second writer can commit after the first in-memory check.
+4. Why preserve DTOs? They control which fields leave the server, including omission of private storage keys.
+5. What does Mock success prove? It verifies the integration and review flow. It cannot prove AWS access or model quality.

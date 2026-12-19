@@ -39,6 +39,8 @@ public sealed class AuthDatabase : IAsyncLifetime
             host.UseEnvironment("Development");
             host.UseSetting("Storage:Root", Storage);
             host.UseSetting("AI:Provider", "Mock");
+            host.UseSetting("Storage:Provider", "Local");
+            host.UseSetting("SNS:Enabled", "false");
             host.UseSetting("ConnectionStrings:Default", connection.ConnectionString);
             foreach (var role in new[] { Roles.SupportAgent, Roles.BankingOfficer })
             {

@@ -6,10 +6,19 @@ import StatusPage from './StatusPage'
 import { BankingPortal } from './BankingPortal'
 import { Support } from './Support'
 
-const portals = {
-  Customer: { path: '/customer', title: 'WM Personal', label: 'Customer' },
-  BankingOfficer: { path: '/officer', title: 'WM Operations', label: 'Banking officer' },
-  SupportAgent: { path: '/support', title: 'WM Assist', label: 'Support agent' },
+const homeByRole: Record<Session['role'], string> = {
+  Customer: '/customer',
+  BankingOfficer: '/officer',
+  SupportAgent: '/support',
+}
+
+async function currentSession(): Promise<Session | null> {
+  try {
+    return await api<Session>('/auth/me')
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null
+    throw err
+  }
 }
 
 function Workspace() {
@@ -19,21 +28,19 @@ function Workspace() {
 
   async function restore() {
     try {
-      setSession(await api<Session>('/auth/me'))
+      setSession(await currentSession())
       setError('')
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setSession(null)
-      else setError(explain(err))
+      setError(explain(err))
     }
   }
   useEffect(() => {
     let active = true
-    api<Session>('/auth/me').then(user => {
+    currentSession().then(user => {
       if (active) setSession(user)
     }).catch(err => {
       if (!active) return
-      if (err instanceof ApiError && err.status === 401) setSession(null)
-      else setError(explain(err))
+      setError(explain(err))
     })
     return () => { active = false }
   }, [])
@@ -51,8 +58,7 @@ function Workspace() {
     }
   }
 
-  const portal = session && portals[session.role]
-  const home = portal ? portal.path : '/login'
+  const home = session ? homeByRole[session.role] : '/login'
   const redirect = <Navigate to={home} replace />
   return <>
     <header className="flex items-center justify-between bg-navy px-[6vw] py-5 text-white">

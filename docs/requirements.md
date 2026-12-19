@@ -1,4 +1,4 @@
-# Assessment requirements
+﻿# Assessment requirements
 Build a secure .NET Core full-stack application using AWS or Azure. WMBank targets AWS. Use fictional products and synthetic data.
 
 | Role | Required outcome |
@@ -32,4 +32,8 @@ The five local banking outcomes above remain implemented. The four agent capabil
 | Sentiment | Comprehend DetectSentiment, latest customer message only | Four SDK label mappings and scores tested with stubs. Local Edge showed a mock label without scores |
 | Next-best actions | Ordered, validated suggestions grounded in selected policy IDs | Mock Edge, invalid action and policy tests |
 
-Support tickets, linked application context, assignment, follow-ups, status, priority, resolution and reopening are implemented. Cloud authentication, inference, storage and deployment remain separate tasks.
+Support tickets, linked application context, assignment, follow-ups, status, priority, resolution and reopening are implemented. Cloud adapters and local deployment are implemented. Account authentication, live inference and AWS deployment await recovery and approval.
+
+## Milestone 6A readiness
+
+All nine functional requirements retain their original local coverage. KYC has a private S3 alternative, approval notifications retain the database inbox with optional operational SNS, and sentiment now supports a Bedrock-only path. SDK stubs and the isolated HTTPS deployment were checked locally. Live account verification, AWS policies, S3 access, AI inference, operational delivery and EC2 availability are unverified. Cloud execution remains gated on recovery and separate approval.

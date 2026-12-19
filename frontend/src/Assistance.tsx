@@ -44,6 +44,7 @@ export function Assistance({ thread, url, insert }: {
       <h4>Customer sentiment</h4>
       <p>{tone?.label ?? 'Unavailable'} · {result.sentimentProvider}</p>
       <small>Latest customer message</small>
+      {tone && tone.positive === null && <small>This provider returns a label only.</small>}
       {tone && (['positive', 'negative', 'neutral', 'mixed'] as const).map(key => {
         const score = tone[key]
         return score === null ? null : <label key={key} className="score">{key}

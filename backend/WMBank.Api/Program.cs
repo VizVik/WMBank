@@ -7,12 +7,16 @@ using WMBank.Api.Configuration;
 using WMBank.Api.Data;
 using WMBank.Api.Models;
 using WMBank.Api.Services;
-using WMBank.Api.Interfaces;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
+if (builder.Configuration["DataProtection:Path"] is { Length: > 0 } keyPath)
+    services.AddDataProtection().SetApplicationName("WMBank").PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
@@ -23,7 +27,7 @@ services.AddScoped<ApplicationWorkflow>();
 services.AddScoped<TicketService>();
 AiSettings.Register(services, builder.Configuration);
 services.AddScoped<DocumentService>();
-services.AddSingleton<IFileStorage, LocalFileStorage>();
+CloudServices.Register(services, builder.Configuration);
 services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
     options.MultipartBodyLengthLimit = builder.Configuration.GetValue<long>("Storage:MaxBytes", 5242880) + 65536);
 services.AddScoped<CustomerRegistration>();
@@ -76,9 +80,24 @@ services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+if (args is ["migrate"])
+{
+    await using var migration = app.Services.CreateAsyncScope();
+    await migration.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    return;
+}
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await scope.ServiceProvider.GetRequiredService<IdentitySetup>().InitializeAsync();
+    var setup = scope.ServiceProvider.GetRequiredService<IdentitySetup>();
+    await setup.InitializeAsync();
+    if (args.FirstOrDefault() == "provision-staff")
+    {
+        // Keep credentials out of command arguments and shell history.
+        if (args.Length != 2 || !Console.IsInputRedirected)
+            throw new InvalidOperationException("Specify a staff role and pipe email and password on separate lines.");
+        await setup.ProvisionStaffAsync(args[1], Console.ReadLine()?.Trim(), Console.ReadLine());
+        return;
+    }
 }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -99,8 +118,22 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
+    if (app.Configuration["TrustedProxy"] is { Length: > 0 } proxy)
+    {
+        var forwarded = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1
+        };
+        forwarded.KnownIPNetworks.Clear();
+        forwarded.KnownProxies.Clear();
+        forwarded.KnownProxies.Add(IPAddress.Parse(proxy));
+        app.UseForwardedHeaders(forwarded);
+    }
     app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api/health"),
+        branch => branch.UseHttpsRedirection());
+    app.UseStaticFiles();
 }
 
 app.UseRouting();
@@ -111,6 +144,11 @@ app.MapControllers();
 var health = app.MapGroup("/api/health").RequireRateLimiting("probes");
 health.MapHealthChecks("/live", new HealthCheckOptions { Predicate = _ => false });
 health.MapHealthChecks("/ready");
+if (!app.Environment.IsDevelopment())
+{
+    app.MapFallback("/api/{**path}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
 
 app.Run();
 

@@ -15,7 +15,7 @@ internal static class Database
 
         return new NpgsqlConnectionStringBuilder
         {
-            Host = "127.0.0.1",
+            Host = config["POSTGRES_HOST"] ?? "127.0.0.1",
             Port = config.GetValue("POSTGRES_PORT", 5432),
             Database = Required("POSTGRES_DB"),
             Username = Required("POSTGRES_USER"),

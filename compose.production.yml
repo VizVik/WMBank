@@ -1,0 +1,102 @@
+﻿name: wmbank-production
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WM_DB_ADMIN_PASSWORD:?Set WM_DB_ADMIN_PASSWORD}
+      PORTAL_PASSWORD: ${WM_DB_PASSWORD:?Set WM_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./init-portal.sql:/docker-entrypoint-initdb.d/01-portal.sql:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U portal -d portal"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  api:
+    image: wmbank-api:6a
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+      ASPNETCORE_HTTPS_PORT: 443
+      AllowedHosts: "${SITE_HOST:-localhost};localhost"
+      TrustedProxy: 172.29.241.10
+      POSTGRES_HOST: db
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${WM_DB_PASSWORD:?Set WM_DB_PASSWORD}
+      DataProtection__Path: /data/keys
+      Storage__Root: /data/files
+      Storage__Provider: ${Storage__Provider:-Local}
+      Storage__Bucket: ${Storage__Bucket:-}
+      Storage__Region: ${Storage__Region:-ap-south-1}
+      AI__Provider: ${AI__Provider:-Mock}
+      AI__SentimentProvider: ${AI__SentimentProvider:-Bedrock}
+      AI__Region: ${AI__Region:-ap-south-1}
+      AI__ModelId: ${AI__ModelId:-}
+      AI__SentimentModelId: ${AI__SentimentModelId:-}
+      AI__NativeSchema: ${AI__NativeSchema:-true}
+      SNS__Enabled: ${SNS__Enabled:-false}
+      SNS__TopicArn: ${SNS__TopicArn:-}
+      SNS__Region: ${SNS__Region:-ap-south-1}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - keys:/data/keys
+      - documents:/data/files
+    networks: [web, database]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 15s
+
+  proxy:
+    image: wmbank-proxy:6a
+    build:
+      context: .
+      target: gateway
+    cap_drop: [ALL]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_HOST: ${SITE_HOST:-localhost}
+      PUBLIC_TLS_PORT: ${HTTPS_PORT:-8443}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8088}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks:
+      web:
+        ipv4_address: 172.29.241.10
+    security_opt: [no-new-privileges:true]
+
+networks:
+  database:
+    internal: true
+  web:
+    ipam:
+      config:
+        - subnet: 172.29.241.0/24
+volumes:
+  postgres:
+  documents:
+  keys:
+  certificates:

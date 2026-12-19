@@ -11,6 +11,8 @@ coverage/
 TestResults/
 .env*
 !.env.example
+!.env.production.example
+*.production.env
 *.local
 appsettings.Local.json
 *.pfx

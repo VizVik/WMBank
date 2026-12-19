@@ -1,4 +1,4 @@
-# Architecture
+﻿# Architecture
 One ASP.NET Core process hosts a controller-based modular monolith. AuthController delegates to Identity and CustomerRegistration. ProfileController restricts access by Customer role and authenticated user ID. The profile shares its key with AspNetUsers. IdentitySetup initializes roles and optional Development staff.
 
 ```mermaid
@@ -17,7 +17,7 @@ Dependency injection constructs a scoped DbContext per request. It inherits Iden
 
 React restores the session via GET /api/auth/me. Each write obtains a fresh request token from GET /api/auth/csrf. MVC checks it against the antiforgery cookie and principal. The three React shells contain no privileged data. Protect each future staff API separately.
 
-Use same-origin HTTPS in deployment. Configure allowed hosts, trusted proxy handling, database TLS and external secrets before deployment. The local Compose account initializes the cluster and is unsuitable for production. Probes share a fixed-window limit per process. Credential endpoints share a per-IP limit. Vite presents a single loopback IP. Future private storage and AI providers sit behind injected interfaces.
+Use same-origin HTTPS in deployment. Configure allowed hosts, trusted proxy handling, database TLS and external secrets before deployment. The local Compose account initializes the cluster and is unsuitable for production. Probes share a fixed-window limit per process. Credential endpoints share a per-IP limit. Vite presents a single loopback IP. Configurable private storage and AI providers sit behind injected interfaces.
 
 ## Milestone 3 data model
 
@@ -158,6 +158,23 @@ Follow-ups on unclaimed tickets leave them open. Replies cannot change resolved 
 
 Send version in each existing-ticket POST. Messages include body and optionally analysisId for an inserted reply. Status and priority requests add the corresponding enum. Analysis requires explicit agent action and returns a proposal. No banking service or message-sending endpoint is exposed to the model. See [AI design](ai-assistant.md).
 
-## SNS preparation
+## SNS and decision consistency
 
-SNS delivery is deferred. The PostgreSQL inbox remains authoritative. For a later deployment, put sanitized event metadata into a transactional outbox alongside the banking decision. A worker can publish after commit to a restricted topic with bounded retries, event IDs and duplicate-tolerant subscribers. Keep customer identifiers, addresses, decision details and files out of shared events. No outbox, AWS topic, subscriptions or external delivery currently exist.
+Live delivery is deferred. The optional SNS adapter publishes a fixed application.decision.recorded signal after approval, rejection or a correction request commits. No account identifier, reference, reason or outcome is passed to the publisher. A five-second cancellation budget and up to one SDK retry limit the attempt. Failures produce a generic warning. There is no guaranteed delivery, replay or deduplication. Crashes can lose a signal and retries may duplicate it. The PostgreSQL inbox remains authoritative. For a later deployment, put sanitized event metadata into a transactional outbox alongside the banking decision. A worker can publish after commit to a restricted topic with bounded retries, event IDs and duplicate-tolerant subscribers. Keep customer identifiers, addresses, decision details and files out of shared events. No outbox, AWS topic, subscriptions or external delivery currently exist.
+
+## Milestone 6A runtime
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS| Caddy
+  Caddy -->|one trusted hop| API[ASP.NET Core and React]
+  API -->|private network| PostgreSQL
+  API --> Keys[Persistent cookie keys]
+  API --> Storage[Local volume or private S3]
+  API --> AI[Mock or Bedrock with optional Comprehend]
+  API -. after commit .-> SNS[Optional operational topic]
+```
+
+The multi-stage Dockerfile publishes a single-origin application. Caddy forwards scheme and client address from a single configured IP. Controllers precede the SPA fallback. Database migrations run as an explicit one-off command. Liveness checks process health. Readiness uses the existing EF probe. Neither probe calls AWS.
+
+Local storage remains default. S3 checks all four bucket-level public access block flags before each read or write, validates the generated GUID, requires a new kyc/ object key on upload, requests SSE-S3 and uses the existing authorized download route. Block Public Access does not prohibit all explicit cross-account grants. Limit bucket policies and enforce private ownership. See [deployment and migration](aws-deployment.md).

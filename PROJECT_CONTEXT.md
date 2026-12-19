@@ -22,3 +22,15 @@ Milestone 3 complete locally. See [learning notes](docs/learning-log.md#mileston
 Milestones 4 and 5 complete locally. See [tickets](docs/learning-log.md#milestone-4-customer-support), [hybrid AI](docs/learning-log.md#milestone-5-hybrid-agent-assistance), [provider setup](docs/ai-assistant.md) and docs/progress.md. Applied UpdateProductCopy and SupportAndAnalysis. All 41 cases passed. Edge verified the support journey in Mock mode and both banking decisions. Preserve explicit mock indicators, assigned-agent enforcement, manual send, constrained application projection and synthetic-data restrictions. Support agents see no KYC contents.
 
 Next milestone is AWS account and IAM setup, authorized live Comprehend and Bedrock verification, private S3, optional operational SNS and EC2 deployment where feasible. No live AWS inference or SNS implementation yet. Obtain approval before billable operations. Review security, UI, docs and submission by December 20. Before production address malware scanning, orphan reconciliation, HTTPS, proxy trust, key persistence, email verification, recovery and MFA.
+
+## Milestone 6A handoff
+
+The AWS project is temporarily closed for customer verification. A support case is pending. Do not begin 6B until account recovery and explicit user approval for live resources and inference. Keep AWS as target, no replacement account, plan upgrade or permanent keys. Intended region ap-south-1.
+
+6A added Bedrock-only sentiment, configurable schema support, private S3 storage, optional best-effort SNS, temporary login SDK support, Docker Compose HTTPS packaging and IAM examples. Defaults remain Mock, Local and SNS disabled. No schema changes. The private database and production credentials are separate from development. 47 tests and local production HTTPS checks passed. No live AWS authorization, model, storage, message or deployment has been verified.
+
+Read [the study entry](docs/learning-log.md#milestone-6a-aws-adapters-and-deployment) and [AWS guide](docs/aws-deployment.md). After approval verify IAM, account and model access, provision the selected resources, test synthetic workflows, review production staff setup, costs, backup and cleanup, then prepare submission.
+
+## Milestone 7 handoff
+
+Local review complete. See [findings](docs/code-review.md), [walkthrough](docs/demo-script.md), [guide](docs/codebase-guide.md) and [learning entry](docs/learning-log.md#milestone-7-review-and-staff-setup). Staff bootstrap uses provision-staff via stdin in the [runbook](docs/aws-deployment.md#provision-production-staff). No UI redesign, schema or HTTP contract changes. Build, 47 tests, lint, TypeScript, Vite and fresh local Docker HTTPS workflows passed with Mock and Local. Include all 6A and 7 files in submission. Live AWS remains pending recovery and separate approval for 6B. Do not describe offline verification as deployment.

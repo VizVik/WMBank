@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
 using WMBank.Api.Data;
 using WMBank.Api.Models;
 
@@ -31,17 +32,24 @@ public sealed class IdentitySetup(ApplicationDbContext db, RoleManager<IdentityR
         var email = settings["Email"]?.Trim();
         var password = settings["Password"];
         if (email is null && password is null) return;
+        await ProvisionStaffAsync(role, email, password);
+    }
+
+    public async Task ProvisionStaffAsync(string role, string? email, string? password)
+    {
+        if (role is not (Roles.BankingOfficer or Roles.SupportAgent))
+            throw new InvalidOperationException("Expected BankingOfficer or SupportAgent.");
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException($"Set both email and password for {role}.");
-        if (password.Length > 128 || email.Length > 254)
-            throw new InvalidOperationException($"Use login-compatible lengths for {role} (email ≤ 254, password ≤ 128).");
+        if (password.Length > 128 || email.Length > 254 || !new EmailAddressAttribute().IsValid(email))
+            throw new InvalidOperationException($"Use a valid email up to 254 characters and password up to 128 characters.");
 
         var existing = await users.FindByEmailAsync(email);
         if (existing is not null)
         {
             // Never promote a public registration that claimed a demo email.
             if (!await users.IsInRoleAsync(existing, role))
-                throw new InvalidOperationException($"Demo {role} email is already taken.");
+                throw new InvalidOperationException($"Staff {role} email is already taken.");
             return;
         }
 

@@ -1,5 +1,25 @@
-# WMBank
-WMBank is an assessment demonstration. Use synthetic data and synthetic documents only. The application includes customer banking workflows, persistent notifications, support tickets and agent-reviewed assistance. No money moves, accounts open or credit is issued.
+﻿# WMBank
+
+A .NET 10 banking application for synthetic data. Decisions update application records only. No financial transactions occur.
+
+| Portal | Workflow |
+| --- | --- |
+| WM Personal · Customer | Register and edit a profile, apply for savings, a card or a loan, upload private KYC proofs, track status and receive approval or rejection notifications. Open support tickets. |
+| WM Operations · BankingOfficer | Review submitted cases, inspect and verify proofs, request corrections or record a final decision. |
+| WM Assist · SupportAgent | Claim a ticket, review a summary and sentiment, edit a suggested response and assess prioritized next-best actions with reasons. Only a human sends replies. |
+
+```mermaid
+flowchart LR
+  UI[React / TypeScript / Tailwind] --> Proxy[Vite in development or Caddy HTTPS]
+  Proxy --> API[ASP.NET Core controllers + Identity]
+  API --> Services[Workflow services]
+  Services --> EF[EF Core / Npgsql] --> PG[(PostgreSQL)]
+  Services --> Files[Private files or S3]
+  Services --> AI[Mock or Bedrock with optional Comprehend]
+  Services --> SNS[Optional SNS]
+```
+
+See [ER diagrams and lifecycle](docs/architecture.md), [walkthrough](docs/demo-script.md), [code guide](docs/codebase-guide.md), [review](docs/code-review.md) and [learning log](docs/learning-log.md).
 
 ## Local setup
 Use PowerShell at the Git root with .NET SDK 10, Node 26, npm 11 and Docker Desktop running Linux containers. The first command creates an ignored .env if absent and loads it into this shell. Use simple unquoted values. Keep the password stable while the volume exists.
@@ -41,15 +61,8 @@ Only Development reads these settings. Each pair is optional. Use a dedicated te
 
 If setup fails, inspect the Development console for the failed operation and Identity codes. For example, PasswordTooShort requires at least 12 characters. Use 12–128 characters with uppercase, lowercase, a digit and a symbol. Get-Credential avoids PowerShell interpolation of special characters. Re-entering different credentials for an existing user does not reset their original password. Do not paste credentials into logs, source files or the browser console.
 
-## Demonstration workflow
-1. Register a synthetic customer at /register. Sign in and complete name, phone, street, city and postal code under /customer/profile.
-2. Open /customer/products and start an active product. Save the draft. Savings needs purpose and occupation. Cards need employment type and limit. Loans need amount, purpose and term. Use 1–1,000,000 demo INR with up to two decimal places and 1–60 whole months.
-3. Upload one synthetic identity image and one synthetic address image separately. A small PNG containing fictional text works. Submit and note the WM reference. Never upload real identification.
-4. Sign out and sign in as the demo officer. In /officer search the shared queue by reference, open the case, begin review and inspect each attachment. Verify both and approve, reject with a reason, or request corrections. Rejecting an individual proof requires remarks. Return the case for correction so the customer can replace it.
-5. Sign back in as the customer. Check /customer/inbox and follow the application link to the timeline. For returned cases, save changes, replace rejected files and resubmit. Officers begin review again. Approval and rejection are final.
-
 ## Storage and deployment limits
-Private files default to backend/WMBank.Api/kyc-storage, excluded from Git and outside wwwroot. Keep any Storage__Root override private and outside served or synced directories. Storage__MaxBytes defaults to 5242880 per file. The UI describes the default. The server checks extension, MIME and signature for PDF, PNG and JPEG. Signature checks cannot guarantee harmless content. No malware scanner, OCR or S3 provider is installed.
+Private files default to backend/WMBank.Api/kyc-storage, excluded from Git and outside wwwroot. Keep any Storage__Root override private and outside served or synced directories. Storage__MaxBytes defaults to 5242880 per file. The UI describes the default. The server checks extension, MIME and signature for PDF, PNG and JPEG. Signature checks cannot guarantee harmless content. S3 is optional. No malware scanner or OCR is installed.
 
 Replacing a proof swaps its key on commit and then removes the old file. Failed saves trigger cleanup. A crash, ambiguous database commit or failed deletion can leave storage inconsistent. Reconcile keys against Documents.StorageKey and back up both database and files before manual cleanup. No automated orphan reconciliation or document version archive exists. Officers share non-draft cases and see the current profile. Lists are unpaginated and inbox counts refresh on navigation. This local demo has no email, SMS, live push or real underwriting.
 
@@ -65,17 +78,24 @@ npm.cmd --prefix frontend run build
 
 Identity tests create, migrate and remove a unique wmbank_test_ database on local PostgreSQL. The local role needs database creation rights. Health tests simulate an outage. ConnectionStrings__Default overrides application database settings, so leave it unset for local setup.
 
-HTTP cookies are allowed for loopback development only. Deployment requires HTTPS, trusted proxy configuration and durable data protection keys. Registration reports duplicate emails. Login failures are generic, with a 15-minute lockout after five failures. Registration and login share 20 requests per IP per minute. Session cookies have a 30-minute sliding lifetime. Email verification, password recovery, MFA and immediate revocation of copied cookies remain deferred.
+Identity uses HttpOnly cookies, antiforgery tokens and server-side role and ownership checks. HTTP cookies are allowed for loopback development only. Deployment requires HTTPS, trusted proxy configuration and durable data protection keys. Registration reports duplicate emails. Login failures are generic, with a 15-minute lockout after five failures. Registration and login share 20 requests per IP per minute. Session cookies have a 30-minute sliding lifetime. Email verification, password recovery, MFA and immediate revocation of copied cookies remain deferred.
 
-See [architecture](docs/architecture.md), [requirements](docs/requirements.md), [learning log](docs/learning-log.md#milestone-2-authentication-and-profiles) and [progress](docs/progress.md).
+## AI and AWS
 
-## Customer support and WM Assist
+The offline default `AI__Provider=Mock` uses rules. AWS adapters are implemented and tested offline with mocked SDK calls. Live inference, IAM permissions, storage, delivery and deployment remain unverified pending account recovery and explicit approval. AWS mode requires `AI__Provider=AWS`, `AI__Region`, an authorized `AI__ModelId` and SDK credentials. Choose Comprehend or Bedrock with `AI__SentimentProvider`. Never assume access to cross-region profiles. See [AI configuration](docs/ai-assistant.md) and [AWS deployment guide](docs/aws-deployment.md).
 
-Run the migrations and start both servers as above. The API defaults to Mock. No AWS keys or paid calls are needed. For a local walkthrough use separate browser profiles or sign out between roles.
+## Production Docker preview
 
-1. At /customer/support select New ticket. Choose a category, optionally link your own application, enter a subject and a short message, then create the ticket.
-2. Sign in as SupportAgent at /login. At /support search by subject, open the ticket, inspect the linked status and claim it. Only the assigned agent can analyze or edit.
-3. Generate assistance. Inspect the provider labels, sentiment, summary, policies and actions. Local rules return no numeric scores. Insert the draft, edit it and choose Send reply. Manual typing works independently.
-4. Return as the customer to read the response and follow up. Refresh to see later activity. The agent can resolve the ticket and the customer can reopen it.
+The development workflow above is unchanged. For the isolated Docker stack first generate .env.production with two random passwords using the [startup block](docs/aws-deployment.md#run-the-production-image-locally). Keep this file private. Then run from PowerShell at the repository root.
 
-Use `$env:AI__Provider = 'Mock'` in the API shell to select local providers explicitly. See [hybrid AI setup](docs/ai-assistant.md) for AWS settings and limitations. The [support API and diagrams](docs/architecture.md#milestones-4-and-5) describe the shared queue. SNS, S3 and deployment are deferred.
+```powershell
+$dc = @('compose','--env-file','.env.production','-f','compose.production.yml')
+docker @dc build
+docker @dc up -d --wait db
+docker @dc run --rm api migrate
+if ($LASTEXITCODE) { throw 'Migration failed' }
+docker @dc up -d --wait
+docker @dc ps
+```
+
+[Provision staff via stdin](docs/aws-deployment.md#provision-production-staff) before a staff walkthrough. Open https://localhost:8443/login with the local Caddy CA trusted only for testing. Stop with `docker @dc down` to preserve data. Production uses an independent database. This preview uses Mock, Local storage and disabled SNS by default. No AWS account is needed. The [6A study guide](docs/learning-log.md#milestone-6a-aws-adapters-and-deployment) explains how the pieces fit.

@@ -30,3 +30,19 @@
 - Comprehend and Bedrock adapters compiled. Local Mock is explicit. Assistance includes tone, summary, editable draft, actions, selected policies and provider metadata. Added bounded context, output validation, partial results, audit metadata and stale-draft protection.
 - Solution build passed with zero warnings and errors. 41 xUnit cases passed, none skipped, including 19 previous cases and 12 synthetic evaluation cases. Frontend lint, TypeScript and Vite build passed. Edge verified the four outputs, mock labelling, final-state grounding, no automatic message, insertion, editing and sending. Isolated tests verified manual replies under partial and total provider failure.
 - No live AWS requests, subscriptions or provisioning. Next is approved AWS account and IAM setup, live inference verification, S3, optional SNS, EC2 deployment, security review and submission. [Learning entry](learning-log.md#milestone-5-hybrid-agent-assistance).
+
+## Milestone 6A · 2026-12-19
+
+- AWS account verification pending. No resource creation, CLI login, live model invocation, SNS delivery, real AWS requests or changes to development records.
+- Added Bedrock sentiment without scores, plain-JSON validation for compatible models, private S3 with SSE-S3 and bucket guards, SNS post-commit signal and offline credential tests. Existing providers retained.
+- Solution build clean, 47/47 tests passed, including all previous 41. Frontend lint, tsc and Vite production build passed. EF found no pending model changes.
+- Built API and Caddy images. Isolated PostgreSQL initialized and all five migrations replayed safely. Verified non-root proxy/API, restricted DB role, writable private volume paths, redirect to HTTPS port 8443, React deep link, API 401 and 404, CSRF failure and success, sign-in, profile, authentication after API recreation and logout. Stopping the disposable DB produced live 200 and ready 503. Recovery restored ready 200.
+- [Learning log](learning-log.md#milestone-6a-aws-adapters-and-deployment) and [deployment plan](aws-deployment.md). Live AWS remains unverified and 6B awaits recovery and explicit approval.
+
+## Milestone 7
+
+- Simplified session handling, role routing and application detail mapping. Added a role-restricted operator command using existing Identity provisioning. See [review](code-review.md).
+- Baseline and final .NET builds succeeded with zero warnings or errors. 47/47 xUnit tests passed both times. Frontend lint and tsc -b plus Vite build passed. AWS SDK coverage is offline.
+- Built Docker images and migrated a disposable PostgreSQL volume. HTTPS redirect, SPA fallback, unauthenticated access, CSRF rejection, cookie survival across API recreation and readiness 200 → 503 → 200 passed.
+- Edge tested registration, refresh, profile, two savings drafts, private uploads, submission, officer download, verification, approval and rejection, timeline and inbox. One navigation timeout interrupted the first support run. A focused retry and combined run passed with unique ticket titles and a longer wait. Agent claim, Mock summary, sentiment, suggestion and actions, manual edit/send, customer receipt and resolution passed.
+- No live AWS operations. Follow [demo script](demo-script.md) for submission. Resume 6B only after account recovery and approval.

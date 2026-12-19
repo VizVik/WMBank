@@ -1,0 +1,43 @@
+﻿{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CheckPrivateBucket",
+      "Effect": "Allow",
+      "Action": "s3:GetBucketPublicAccessBlock",
+      "Resource": "arn:aws:s3:::REPLACE_BUCKET"
+    },
+    {
+      "Sid": "PrivateDocumentsOnly",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::REPLACE_BUCKET/kyc/*"
+    },
+    {
+      "Sid": "OperationalSignalOnly",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:ap-south-1:REPLACE_ACCOUNT:wmbank-operations"
+    },
+    {
+      "Sid": "OptionalEnglishSentiment",
+      "Effect": "Allow",
+      "Action": "comprehend:DetectSentiment",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "ap-south-1"}}
+    },
+    {
+      "Sid": "InvokeSelectedProfile",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:ap-south-1:REPLACE_ACCOUNT:inference-profile/REPLACE_PROFILE"
+    },
+    {
+      "Sid": "OnlyModelsBehindSelectedProfile",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": ["arn:aws:bedrock:REPLACE_DESTINATION::foundation-model/REPLACE_MODEL"],
+      "Condition": {"ArnEquals": {"bedrock:InferenceProfileArn": "arn:aws:bedrock:ap-south-1:REPLACE_ACCOUNT:inference-profile/REPLACE_PROFILE"}}
+    }
+  ]
+}

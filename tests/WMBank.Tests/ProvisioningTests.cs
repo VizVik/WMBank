@@ -15,6 +15,8 @@ public class ProvisioningTests(AuthDatabase fixture) : IClassFixture<AuthDatabas
         var services = scope.ServiceProvider;
         var setup = services.GetRequiredService<IdentitySetup>();
         await setup.InitializeAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            setup.ProvisionStaffAsync(Roles.Customer, "invalid@example.test", fixture.Password));
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         Assert.Single(await users.GetUsersInRoleAsync(Roles.BankingOfficer));
         Assert.Single(await users.GetUsersInRoleAsync(Roles.SupportAgent));
