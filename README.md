@@ -1,6 +1,6 @@
 # WMBank
 
-**[Live application](https://wmbank.duckdns.org) · [Technical documentation (PDF)](docs/WMBank_Technical_Documentation.pdf) · [Watch the walkthrough (MP4, 3:22)](docs/WMBank-Walkthrough.mp4)**
+**[Live application](https://wmbank.duckdns.org) · [Technical documentation (PDF)](docs/WMBank_Technical_Documentation.pdf) · [Watch the walkthrough (MP4, 3:22)](WMBank-Walkthrough.mp4)**
 
 WMBank lets customers apply for banking products and track their applications. Banking officers review applications and documents, while support agents use an AI assistant to help answer customer questions.
 
@@ -22,6 +22,20 @@ Customers can [register directly](https://wmbank.duckdns.org/register). Banking 
 - Groq with `openai/gpt-oss-20b` on the hosted site
 
 The video follows one application across all three roles using the local Mock assistant. The [hosted walkthrough](docs/requirements.md) verified all nine requirements, including live Groq inference.
+
+## System architecture
+
+```mermaid
+flowchart TD
+    UI[React customer, officer and support portals] -->|HTTPS| Proxy[Caddy]
+    Proxy --> API[ASP.NET Core API]
+    API --> DB[(PostgreSQL)]
+    API -->|Private documents| S3[Amazon S3]
+    API -->|Decision events| SNS[Amazon SNS]
+    API -->|Support assistance| Groq[Groq]
+```
+
+Caddy, the API and PostgreSQL run on one AWS EC2 instance using Docker Compose.
 
 ## Getting started
 
@@ -67,4 +81,4 @@ All 57 xUnit tests passed. Integration tests use isolated PostgreSQL databases a
 
 ## Documentation
 
-[Editable report (HTML)](docs/WMBank_Technical_Documentation.html) · [Architecture](docs/architecture.md) · [AWS deployment](docs/aws-deployment.md) · [AI assistant](docs/ai-assistant.md) · [Code guide](docs/codebase-guide.md)
+[Architecture](docs/architecture.md) · [AWS deployment](docs/aws-deployment.md) · [AI assistant](docs/ai-assistant.md) · [Code guide](docs/codebase-guide.md)
