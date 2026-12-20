@@ -9,6 +9,8 @@ flowchart TD
   Agent -->|Explicit Analyze POST| Access[Role, assignment and version checks]
   Access --> Context[Project authorized facts, select policies and redact text]
   Context -->|Latest customer text| Tone[Comprehend or Bedrock classifier]
+  Context --> Combined[Groq combined analysis]
+  Combined --> Validate
   Context --> Generate[Bedrock Converse]
   Tone -->|Optional label| Generate
   Generate --> Validate[Validate JSON and policy references]
@@ -21,6 +23,40 @@ flowchart TD
 ### Local test mode
 
 In the API PowerShell terminal set `$env:AI__Provider = 'Mock'` before starting the API, or use the checked-in default. The local classifier uses keywords and returns no scores. The local generator uses category, status and policy templates. No local model is running. The interface labels both providers. Use English synthetic requests only.
+
+### Groq setup
+
+The project owner verified live Groq inference for ticket summaries, suggested responses, sentiment and prioritized actions with reasons. The subsequent prompt revision was tested offline. Both Groq and Bedrock now instruct agents to explain permitted customer actions and escalate unresolved issues. Customers replace proofs and resubmit corrections. Officers make decisions. Agents cannot promise approval dates. Drafts use a neutral greeting without a name placeholder.
+
+Edit the ignored .env in the repository root once. Keep the POSTGRES lines. Add or update these three entries, replacing the empty key value privately in your editor. Use one unquoted value per line.
+
+```dotenv
+AI__Provider=Groq
+AI__ModelId=openai/gpt-oss-20b
+GROQ_API_KEY=
+```
+
+Start a new PowerShell terminal at the root after each edit. Existing process variables take priority. The key is plaintext in this local file and the backend process environment. Keep both private. Never use a VITE_ prefix. Production continues to use injected environment variables.
+
+```powershell
+. .\dev.ps1
+if ([string]::IsNullOrWhiteSpace($env:GROQ_API_KEY)) { throw 'Groq key missing' }
+docker compose up -d --wait db
+dotnet run --project backend/WMBank.Api
+```
+
+Start Vite separately using the [README](../README.md#getting-started). Use synthetic tickets only. Claim an open ticket as Support Agent and select Generate assistance. Review all outputs before sending. Groq receives the authorized redacted conversation and latest customer text for sentiment in one request. Redaction is best effort.
+
+The model must support [strict JSON schema](https://console.groq.com/docs/structured-outputs). GPT-OSS uses [low reasoning effort](https://console.groq.com/docs/reasoning) with a default 2048 completion tokens shared by reasoning and output. AI__MaxTokens overrides the budget. The timeout defaults to 25 seconds. No automatic retry or Mock fallback occurs.
+
+In Development, search the API terminal for `Groq failure`. Only share the sanitized category, status, code, request ID, finish reason and counts. Missing fields mean the provider did not supply usable metadata. Never share raw logs or .env.
+
+- MissingOrInvalidKey or HTTP 401 — check the entry privately and restart in a fresh terminal.
+- RequestRejected — check the code against the selected model and schema.
+- RateLimit (429) — wait before retrying. A local endpoint 429 can also occur before Groq runs.
+- Truncated — finish reason length means incomplete output. Compare reasoning and completion counts with the budget.
+- InvalidJsonOrSchema, InvalidSentiment or InvalidGeneration — validation rejected the result. Reply manually.
+- TimeoutOrCancellation, Transport or ProviderFailure — check connectivity or retry later.
 
 ### AWS configuration for a later approved run
 
@@ -52,7 +88,7 @@ The fictional WMBank policy set in SupportContextBuilder uses category and verif
 
 ## Output and oversight
 
-Prompt wm-support-v1 separates untrusted messages from trusted instructions. The model receives no executable tools. The adapter requests [native JSON schema output](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) with temperature 0.2 and 256–1,800 output tokens. Use a model supporting Converse and this format when native schemas are enabled. Truncated, oversized or malformed responses fail closed. Validation checks required fields, text bounds, one to five numbered actions, allowed CHECK, CLARIFY, UPDATE and ESCALATE codes and unique references from the supplied policies. Structural validation cannot guarantee factual accuracy or prevent all prompt injection. React renders plain text. The agent must check facts and edit before explicit sending.
+The shared prompt (wm-support-v2 for Bedrock and wm-combined-v2 for Groq) separates untrusted messages from trusted instructions. The model receives no executable tools. The adapter requests [native JSON schema output](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) with temperature 0.2 and 256–1,800 output tokens. Use a model supporting Converse and this format when native schemas are enabled. Truncated, oversized or malformed responses fail closed. Validation checks required fields, text bounds, one to five numbered actions, allowed CHECK, CLARIFY, UPDATE and ESCALATE codes and unique references from the supplied policies. Structural validation cannot guarantee factual accuracy or prevent all prompt injection. React renders plain text. The agent must check facts and edit before explicit sending.
 
 The UI checks versions after analysis and before insertion. Sending a linked draft rechecks ticket, agent and application version. Refresh if stale. The server records the assisted flag for linked replies. Manual copy and paste cannot be reliably attributed. Audit rows store ticket and agent IDs, versions, providers, model, prompt version, timing, outcome and token counts when returned on successful generation. They contain no full prompt, generated text or raw error payload. Ordinary ticket messages remain in the conversation.
 

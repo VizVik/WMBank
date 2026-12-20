@@ -40,6 +40,7 @@ services:
       Storage__Provider: ${Storage__Provider:-Local}
       Storage__Bucket: ${Storage__Bucket:-}
       Storage__Region: ${Storage__Region:-ap-south-1}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       AI__Provider: ${AI__Provider:-Mock}
       AI__SentimentProvider: ${AI__SentimentProvider:-Bedrock}
       AI__Region: ${AI__Region:-ap-south-1}

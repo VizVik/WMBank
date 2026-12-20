@@ -8,7 +8,7 @@ using static System.Net.HttpStatusCode;
 
 namespace WMBank.Tests;
 
-public class SupportTests(AuthDatabase fixture) : IClassFixture<AuthDatabase>
+public partial class SupportTests(AuthDatabase fixture) : IClassFixture<AuthDatabase>
 {
     private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web)
     {

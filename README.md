@@ -1,4 +1,4 @@
-# WMBank
+﻿# WMBank
 
 WMBank lets customers apply for banking products and track their applications. Banking officers review applications and documents, while support agents use an AI assistant to help answer customer questions.
 
@@ -33,6 +33,7 @@ Use synthetic customer details and documents for the [three-portal walkthrough](
 flowchart LR
   React --> API[ASP.NET Core]
   API --> DB[(PostgreSQL)]
+  API -.-> Groq
   API -.-> AWS[Amazon S3, Bedrock, Comprehend and SNS]
 ```
 
@@ -62,7 +63,7 @@ foreach ($role in $staff.Keys) {
 Remove-Variable password
 ```
 
-Start the API in the same terminal.
+Start the API in the same terminal. For Groq, [configure the ignored .env file](docs/ai-assistant.md#groq-setup) once and restart in a fresh terminal.
 
 ```powershell
 dotnet run --project backend/WMBank.Api
@@ -79,16 +80,18 @@ Open [WMBank](http://127.0.0.1:5173). The local setup uses private file storage 
 
 ## Testing
 
-All 47 xUnit tests passed in the last verified run. Leave PostgreSQL running, stop the API with Ctrl+C and run the following in the same terminal.
+All 57 xUnit tests passed in the last verified run. Leave PostgreSQL running, stop the API with Ctrl+C and run the following in the same terminal.
 
 ```powershell
 dotnet test
 ```
 
-## AWS integration
+## Groq and AWS
 
 WMBank supports Amazon S3 for private documents, Bedrock for AI assistance, Comprehend for sentiment analysis and SNS for optional operational notifications.
 
-The integrations were tested offline using mocked AWS calls. Live verification and deployment are pending AWS account recovery.
+Groq provides all four assistant features in one request using `openai/gpt-oss-20b` by default. Live Groq inference was verified for all four features. The default local configuration uses Mock, and automated tests simulate provider responses.
+
+AWS account access is restored. Comprehend and Bedrock inference remain restricted. AWS deployment is pending.
 
 See the [AI configuration guide](docs/ai-assistant.md) and [AWS deployment guide](docs/aws-deployment.md).

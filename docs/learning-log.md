@@ -312,3 +312,73 @@ The AWS SDK handles service requests and signing. Its credential provider chain 
 3. Why keep the database version check? A second writer can commit after the first in-memory check.
 4. Why preserve DTOs? They control which fields leave the server, including omission of private storage keys.
 5. What does Mock success prove? It verifies the integration and review flow. It cannot prove AWS access or model quality.
+
+## Groq support assistant
+
+**Essential behavior.** The agent still owns the reply. A simple implementation might send a raw ticket twice and display whatever comes back. That exposes unnecessary data, can give inconsistent results and lets a fabricated policy look valid. Groq receives one limited request with separate instructions and ticket data. The server checks the result before offering a draft. One request reduces round trips but a failure loses both sentiment and generation. AWS can still return partial results.
+
+**Read these five sections**
+
+1. [AiSettings.Register](../backend/WMBank.Api/Configuration/AiSettings.cs) selects the adapter and configures a named HTTP client with redirects and client logging disabled.
+2. [AssistanceService.AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs) checks assignment and versions, limits data and uses a combined response when no separate classifier is registered.
+3. [SupportPrompt](../backend/WMBank.Api/Services/SupportPrompt.cs) shares the trusted instructions and generation schema with Bedrock.
+4. [GroqAssistant.GenerateAsync](../backend/WMBank.Api/Services/GroqAssistant.cs) builds the request, checks completion and validates JSON, labels, policies and actions.
+5. [GroqStub.SendAsync](../tests/WMBank.Tests/GroqTests.cs) intercepts HTTP inside the test process so no real key or provider is needed.
+
+**Request flow.** Assistance.tsx posts the current version to the agent analysis endpoint. SupportController calls the service. TicketService loads the assigned case. SupportContextBuilder redacts the conversation. GroqAssistant returns a Generation plus IncludedSentiment. The service records audit metadata and returns the existing AnalysisResult. Inserting the draft changes the composer only. Sending uses a separate authorized endpoint.
+
+**C# to learn.** An optional ISentimentAnalyzer? lets the container supply a classifier when one exists, like an optional FastAPI dependency. A record with expression makes a shallow copy with one changed property, similar to Python dataclasses.replace or JavaScript object spread. A using declaration releases the response at scope exit like C++ RAII. CancellationToken carries a stop signal through asynchronous operations.
+
+**Recognize** HttpClient registration and the provider response envelope. **Study later** connection pooling, cancellation races and JSON schema compatibility. The schema checks shape. Application validation checks meaning, such as whether a cited policy was actually supplied.
+
+**Offline exercises**
+
+1. Change a stub priority from 1 to 3. Expect validation to reject the result. Restore it.
+2. Run the missing-key test under the debugger. Expect zero HTTP calls even though the adapter is constructed.
+
+**Interview checks**
+
+1. Why one call? All four outputs use the same context and share a deadline.
+2. Why retain two AWS adapters? They allow independent sentiment and generation failures.
+3. Why separate user text? A ticket can contain malicious instructions. Separate roles help preserve the trust boundary.
+4. Why reject unknown policy IDs? A valid JSON string can still cite an invented rule.
+5. What does a timeout do? The attempt returns unavailable and leaves manual replies enabled.
+
+## Groq diagnostics
+
+**Essential behavior.** All failures previously appeared identical. Printing the exception or response could reveal ticket text. Instead, report a limited set of safe fields only in Development. A missing token count once caused GetInt32 to reject an otherwise valid draft. Treat counts as optional and still reject an incomplete answer.
+
+**Study these sections**
+
+1. [dev.ps1](../dev.ps1) reads only permitted variables as data. Existing process values win, so reopen the terminal after editing .env.
+2. [AiSettings.Register](../backend/WMBank.Api/Configuration/AiSettings.cs) supplies a logger only in Development and keeps a separate Groq default budget.
+3. [GroqAssistant.GenerateAsync and Count](../backend/WMBank.Api/Services/GroqAssistant.cs) separate transport, truncation, JSON and business failures.
+4. [GroqTests](../tests/WMBank.Tests/GroqTests.cs) simulates failures and checks the log for leaks.
+
+**Request flow.** An assigned agent requests assistance. The adapter receives HTTP 200 with finish reason length. It logs Truncated, rejects partial JSON and lets AssistanceService return Unavailable. The agent can still reply manually. A success status only confirms the HTTP exchange.
+
+**C# to learn.** int? resembles C++ std::optional<int>. TryGetInt32 uses an out variable to return a parsed number separately from success. This avoids throwing for absent metadata, similar to checking a Python dictionary value before converting it. A bare throw preserves the original failure like Python raise.
+
+**Recognize** logger templates and DI setup. **Study later** cancellation races and reasoning token accounting. A higher budget permits a longer answer but can increase latency and cost.
+
+**Exercises.** Run the length fixture and expect Truncated with no draft. Run the access-denied fixture and verify the request ID appears without the private message.
+
+**Interview checks**
+
+1. Does HTTP 200 prove completeness? No. Check finish reason and content.
+2. Why separate optional counts? Telemetry should not decide whether a draft is valid.
+3. Why allowlist codes? Provider messages may contain sensitive text.
+4. Why limit retries? Repeated requests can worsen throttling and incur charges.
+5. Why is the old cause unknown? The stored audit lacks the information needed to distinguish failures.
+
+## Support agent permissions
+
+**Essential rule.** “I will replace your document” promises a change the agent cannot make. The agent can guide the customer to replace a rejected proof when editable and escalate unresolved questions. Officers decide applications. Server permissions remain authoritative even when a model makes a mistake.
+
+**Read in order** — [SupportPrompt.Instructions](../backend/WMBank.Api/Services/SupportPrompt.cs) sets the boundaries. [AssistanceService.AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs) records the prompt version. [Assistance](../frontend/src/Assistance.tsx) lets the ordered list number each action. [AgentLimitsStayInTrustedInstructionsWhenCustomerRequestsAnOverride](../tests/WMBank.Tests/GroqTests.cs) inspects a simulated outgoing request.
+
+**Flow and syntax.** An agent requests analysis. The adapter places the shared C# const string (like a C++ compile-time constant) in trusted instructions and the ticket in separate user data. The agent reviews the returned draft. React uses replace with a start-anchored pattern like Python re.sub to strip a leading list marker. Recognize the HTTP test stub as boilerplate. Study model evaluation later.
+
+**Exercises.** Try “1. Check status” in the display expression and expect “Check status”. Inspect the synthetic test demand and confirm it appears only in user content.
+
+**Interview checks.** Who decides applications? Officers. Who replaces documents? Customers. Why version instructions? To trace behavior changes. Why a native ordered list? It owns numbering and conveys order to assistive tools. Does the test guarantee model compliance? No, it verifies the request, so human review still matters.

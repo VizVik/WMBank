@@ -8,7 +8,7 @@ using WMBank.Api.Models;
 namespace WMBank.Api.Services;
 
 public sealed class AssistanceService(ApplicationDbContext db, TicketService tickets, AiSettings settings,
-    ISentimentAnalyzer sentiment, IGenerativeAssistant generator)
+    IGenerativeAssistant generator, ISentimentAnalyzer? sentiment = null)
 {
     public static void Validate(Generation result, Policy[] policies)
     {
@@ -50,23 +50,31 @@ public sealed class AssistanceService(ApplicationDbContext db, TicketService tic
         var timer = Stopwatch.StartNew();
         var latest = ticket.Messages.Where(m => m.SenderUserId == ticket.CustomerId).MaxBy(m => m.Id)!;
         var text = SupportContextBuilder.Redact(latest.Body);
-        var tone = await Attempt(async token =>
-        {
-            if (text == "[sensitive message withheld]") throw new InvalidDataException();
-            var value = await sentiment.AnalyzeAsync(text[..Math.Min(1500, text.Length)], token);
-            double?[] scores = [value.Positive, value.Negative, value.Neutral, value.Mixed];
-            if (value.Label is not ("Positive" or "Negative" or "Neutral" or "Mixed") ||
-                scores.Any(s => s.HasValue && (!double.IsFinite(s.Value) || s < 0 || s > 1)) ||
-                (scores.Any(s => s.HasValue) && scores.Any(s => !s.HasValue)))
-                throw new InvalidDataException();
-            return value;
-        }, cancellation);
+        text = text[..Math.Min(1500, text.Length)];
+        // Combined providers classify the latest customer turn in the generation request.
+        var sentimentProvider = sentiment?.Provider ?? generator.Provider;
+        Sentiment? tone = null;
+        if (sentiment is null)
+            context = context with { LatestCustomerMessage = text };
+        else
+            tone = await Attempt(async token =>
+            {
+                if (text == "[sensitive message withheld]") throw new InvalidDataException();
+                var value = await sentiment.AnalyzeAsync(text, token);
+                double?[] scores = [value.Positive, value.Negative, value.Neutral, value.Mixed];
+                if (value.Label is not ("Positive" or "Negative" or "Neutral" or "Mixed") ||
+                    scores.Any(s => s.HasValue && (!double.IsFinite(s.Value) || s < 0 || s > 1)) ||
+                    (scores.Any(s => s.HasValue) && scores.Any(s => !s.HasValue)))
+                    throw new InvalidDataException();
+                return value;
+            }, cancellation);
         var generated = await Attempt(async token =>
         {
             var value = await generator.GenerateAsync(context, tone?.Label, token);
             Validate(value.Content, context.Policies);
             return value;
         }, cancellation);
+        tone ??= generated?.IncludedSentiment;
         var outcome = (tone, generated) switch
         {
             (null, null) => "Unavailable", (null, _) => "GenerationOnly",
@@ -75,13 +83,13 @@ public sealed class AssistanceService(ApplicationDbContext db, TicketService tic
         var record = new AiAnalysisRecord
         {
             TicketId = id, TicketVersion = version, ApplicationVersion = application?.Version, AgentId = agent,
-            SentimentProvider = sentiment.Provider, GenerativeProvider = generator.Provider,
-            ModelIdentifier = generator.Model, PromptVersion = "wm-support-v1", Outcome = outcome,
+            SentimentProvider = sentimentProvider, GenerativeProvider = generator.Provider,
+            ModelIdentifier = generator.Model, PromptVersion = sentiment is null ? "wm-combined-v2" : "wm-support-v2", Outcome = outcome,
             LatencyMs = timer.ElapsedMilliseconds, InputTokens = generated?.InputTokens, OutputTokens = generated?.OutputTokens
         };
         db.Analyses.Add(record);
         await db.SaveChangesAsync(cancellation);
-        return new AnalysisResult(record.Id, tone, generated?.Content, sentiment.Provider, generator.Provider,
+        return new AnalysisResult(record.Id, tone, generated?.Content, sentimentProvider, generator.Provider,
             generator.Model, record.PromptVersion, record.GeneratedAtUtc, outcome, version, application?.Version);
     }
 }

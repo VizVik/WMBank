@@ -46,3 +46,19 @@
 - Built Docker images and migrated a disposable PostgreSQL volume. HTTPS redirect, SPA fallback, unauthenticated access, CSRF rejection, cookie survival across API recreation and readiness 200 → 503 → 200 passed.
 - Edge tested registration, refresh, profile, two savings drafts, private uploads, submission, officer download, verification, approval and rejection, timeline and inbox. One navigation timeout interrupted the first support run. A focused retry and combined run passed with unique ticket titles and a longer wait. Agent claim, Mock summary, sentiment, suggestion and actions, manual edit/send, customer receipt and resolution passed.
 - No live AWS operations. Follow [demo script](demo-script.md) for submission. Resume 6B only after account recovery and approval.
+
+## Groq · 2026-12-20
+
+- Added a combined Groq HTTP adapter, shared prompt and schema, explicit provider feedback and [private setup steps](ai-assistant.md#groq-setup). AWS account access restored per user. Comprehend and Bedrock remain restricted.
+- .NET build passed with zero warnings and errors. 50/50 xUnit cases passed including all 47 prior cases. Simulated HTTP covered a single combined request, redaction, strict output, invalid JSON, invalid sentiment, unknown policies, extra properties, 429, 503, timeout and manual replies. Missing credentials and withheld messages produced no HTTP calls.
+- Frontend lint, TypeScript and Vite build passed. No live requests, browser checks or cloud changes. Real response quality and model access remain unverified. [Learning notes](learning-log.md#groq-support-assistant).
+
+## Groq diagnostics and local configuration
+
+- Confirmed one failed 1774 ms audit row. No retained HTTP code, finish reason or request ID. No provider call made. [Setup and troubleshooting](ai-assistant.md#groq-setup).
+- Offline build clean, 56/56 tests passed including status, safe metadata, null usage, validation and truncation coverage. Frontend lint, TypeScript and Vite passed. Temporary synthetic environment checks verified database password preservation, allowlisted settings and explicit overrides. Git ignores .env and does not track it.
+- [Learning entry](learning-log.md#groq-diagnostics). A live retry by the user is needed to confirm behavior.
+
+## Support agent permissions
+
+User verified live Groq summaries, drafts, sentiment and prioritized actions with reasons. Revised the shared prompt and numbering afterward. Verified offline with 57/57 tests, zero build warnings or errors, frontend lint, TypeScript, production build and action numbering checks. [Learning entry](learning-log.md#support-agent-permissions).

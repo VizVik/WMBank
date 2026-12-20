@@ -1,6 +1,6 @@
 ﻿# WMBank deployment guide · 6A
 
-The AWS account is awaiting verification recovery. No resources, account changes, inference calls or SNS deliveries are authorized in 6A. The cloud commands below are a runbook for **after recovery and explicit approval**. Use only synthetic test data. Keep development separate.
+AWS account access has been restored. EC2, S3 and SNS discovery is available. Comprehend and Bedrock inference remain restricted. The cloud commands below require separate approval. Use synthetic data only.
 
 ## Run the production image locally
 
@@ -64,7 +64,7 @@ A matching account retains its original password. A conflicting role fails. Sign
 - Keys, local files, PostgreSQL and proxy certificates each use persistent volumes. Protect volumes, especially unencrypted data-protection keys and CA material, with host access controls, encrypted EBS and encrypted backups. A stable key ring and application name keep cookies usable across recreations. Environment secrets are visible to privileged Docker operators. Restrict the external env file and never attach expanded Compose output to reports.
 - Before an upgrade, back up PostgreSQL, keys and documents together. Stop writes, review generated migration SQL, build the new image, run the migration job once, then start and check both probes. First installation may log a missing EF history table before it is created. Check the migration exit code and schema. Restore compatible backups if a migration fails. No automatic downgrade is attempted.
 
-## After account recovery and approval only
+## After explicit approval only
 
 1. Use the existing verified AWS account, MFA and a temporary session. Check budget, credits, billing permissions and actual service availability. Do not create permanent keys. AWS CLI v2.32+ supports [console login](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html). Example shell commands below use Bash. Review every placeholder first.
 2. Select ap-south-1. Confirm a Converse-compatible model and inference profile, all routed regions, onboarding and Marketplace terms. Review [Bedrock access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html) and [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html). A candidate India profile is in.anthropic.claude-haiku-4-5-20251001-v1:0. Availability for this account is unverified. Do not activate a paid model without approval.

@@ -40,7 +40,7 @@ export function Assistance({ thread, url, insert }: {
     {result && <>
       <small>{result.generativeProvider} · {result.modelIdentifier || 'No model configured'} · {date(result.generatedAtUtc)}</small>
       {stale && <p role="alert">Context changed. Refresh the ticket and generate again.</p>}
-      {result.outcome !== 'Complete' && <p role="status">Some assistance is unavailable. Retry or reply manually.</p>}
+      {result.outcome !== 'Complete' && <p role="status">{result.generativeProvider} assistance is incomplete. Retry later or reply manually.</p>}
       <h4>Customer sentiment</h4>
       <p>{tone?.label ?? 'Unavailable'} · {result.sentimentProvider}</p>
       <small>Latest customer message</small>
@@ -58,8 +58,8 @@ export function Assistance({ thread, url, insert }: {
           if (await current(result)) insert(generation.suggestedResponse, result.id)
         })}>Insert suggestion</button>
         <h4>Next-best actions</h4>
-        <ol>{generation.nextBestActions.map(item => <li key={item.priority}>
-          <b>{item.priority}. {item.action}</b><p>{item.reason}</p>
+        <ol className="list-decimal pl-5">{generation.nextBestActions.map(item => <li key={item.priority}>
+          <b>{item.action.replace(/^\s*\d+[.)]\s+/, '')}</b><p>{item.reason}</p>
         </li>)}</ol>
         <small>Policies · {generation.policyReferences.join(', ')}</small>
       </> : <p>Summary, draft and actions unavailable.</p>}

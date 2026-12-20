@@ -34,3 +34,17 @@ Read [the study entry](docs/learning-log.md#milestone-6a-aws-adapters-and-deploy
 ## Milestone 7 handoff
 
 Local review complete. See [findings](docs/code-review.md), [walkthrough](docs/demo-script.md), [guide](docs/codebase-guide.md) and [learning entry](docs/learning-log.md#milestone-7-review-and-staff-setup). Staff bootstrap uses provision-staff via stdin in the [runbook](docs/aws-deployment.md#provision-production-staff). No UI redesign, schema or HTTP contract changes. Build, 47 tests, lint, TypeScript, Vite and fresh local Docker HTTPS workflows passed with Mock and Local. Include all 6A and 7 files in submission. Live AWS remains pending recovery and separate approval for 6B. Do not describe offline verification as deployment.
+
+## Groq handoff · 2026-12-20
+
+Current status supersedes earlier account recovery notes. The user reports AWS account setup and EC2, S3 and SNS discovery are available. The Free Plan restricts Comprehend. Bedrock reports NOT_AUTHORIZED, zero on-demand quotas and Operation not allowed. No cloud changes or live verification performed.
+
+Mock stays the default. AI__Provider=Groq uses GROQ_API_KEY in the backend environment and AI__ModelId (default openai/gpt-oss-20b). One strict structured response supplies all four outputs. Existing AWS and Mock paths, assignment checks and human review remain. No database migration. See [setup](docs/ai-assistant.md#groq-setup) and [learning notes](docs/learning-log.md#groq-support-assistant). Build, 50 tests, lint and production frontend build passed offline. Live testing with synthetic tickets remains with the user.
+
+## Groq diagnostics update
+
+The first local Groq audit recorded Unavailable after 1774 ms without token counts. Earlier handling discarded provider evidence. The historical cause remains unknown. Development now logs sanitized failure metadata. Null optional usage counts no longer discard valid output. GPT-OSS uses low effort and Groq defaults to 2048 completion tokens. AWS keeps 900. The ignored .env can supply Groq defaults through dev.ps1. Existing shell values win. See [retry steps](docs/ai-assistant.md#groq-setup). All 56 tests passed offline. User-managed live retry pending.
+
+## Support agent permissions
+
+The project owner confirmed live Groq inference across all four capabilities. This supersedes the pending retry above. The subsequent shared prompt revision clarifies allowed customer guidance, escalation, officer decisions and neutral greetings. The UI numbers actions once. All 57 tests and both builds passed offline. No new live inference or provider changes.

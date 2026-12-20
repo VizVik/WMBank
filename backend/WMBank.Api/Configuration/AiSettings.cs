@@ -29,6 +29,25 @@ public sealed class AiSettings
             services.AddSingleton<IGenerativeAssistant, MockAiAssistant>();
             return;
         }
+        if (settings.Provider == "Groq")
+        {
+            if (string.IsNullOrWhiteSpace(settings.ModelId))
+                settings.ModelId = "openai/gpt-oss-20b";
+
+            if (config["AI:MaxTokens"] is null)
+                settings.MaxTokens = 2048;
+
+            services.AddHttpClient("Groq")
+                .RemoveAllLoggers()
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .AddTypedClient<IGenerativeAssistant>((client, provider) =>
+                {
+                    var development = provider.GetRequiredService<IHostEnvironment>().IsDevelopment();
+                    var logger = development ? provider.GetRequiredService<ILogger<GroqAssistant>>() : null;
+                    return new GroqAssistant(client, settings, config["GROQ_API_KEY"], logger);
+                });
+            return;
+        }
         // Resolve clients only during an explicit request so missing credentials cannot break manual support.
         RegionEndpoint Region()
         {
