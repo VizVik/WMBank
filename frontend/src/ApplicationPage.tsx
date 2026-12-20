@@ -49,6 +49,7 @@ export function ApplicationPage({ officer, refresh }: { officer: boolean; refres
         <fieldset className="box" disabled={dirty}>
           <h3>Required documents</h3>
           {editable && <p>PDF, PNG or JPEG, up to 5 MB each.</p>}
+          {editable && <small id="proof-guidance">Use synthetic documents only. Never upload real identification.</small>}
           {data.product.requiredDocuments.map(type => {
             const doc = data.documents.find(d => d.documentType === type)
             return <section className="case grid gap-3" key={type}>
@@ -64,7 +65,7 @@ export function ApplicationPage({ officer, refresh }: { officer: boolean; refres
                 change('/documents/' + type, body)
               }}>
                 <label className="field">{label(type)}
-                  <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg" />
+                  <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg" aria-describedby="proof-guidance" />
                 </label>
                 <button>{doc ? 'Replace' : 'Upload'} {label(type)}</button>
               </form>}

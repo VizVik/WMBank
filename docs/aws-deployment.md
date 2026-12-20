@@ -1,6 +1,26 @@
-﻿# WMBank deployment guide · 6A
+# WMBank deployment guide
 
 AWS account access has been restored. EC2, S3 and SNS discovery is available. Comprehend and Bedrock inference remain restricted. The cloud commands below require separate approval. Use synthetic data only.
+
+## Local development staff
+
+After migrating the database, before starting the development API, run this in the same PowerShell terminal. Use distinct synthetic addresses and unique passwords. Skip existing accounts.
+
+```powershell
+$previousEncoding = $OutputEncoding
+try {
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    foreach ($role in 'BankingOfficer','SupportAgent') {
+        $account = Get-Credential -Message "New $role email and password"
+        if (!$account) { throw 'Cancelled' }
+        @($account.UserName, $account.GetNetworkCredential().Password) | dotnet run --project backend/WMBank.Api -- provision-staff $role
+        if ($LASTEXITCODE) { throw "Check database, email, role and password policy for $role" }
+    }
+} finally {
+    $OutputEncoding = $previousEncoding
+    $account = $null
+}
+```
 
 ## Run the production image locally
 
@@ -36,7 +56,9 @@ Down preserves named volumes. Never use the volume deletion option on a database
 
 ## Provision production staff
 
-After migrations, from a trusted operator terminal with the same $dc settings, run once per new account. Keep host and Docker access restricted. The API reads two lines from standard input. Use distinct synthetic addresses and unique 12–128 character passwords with upper and lower case, a digit and a symbol. Avoid transcripts and shared terminals.
+Start the API and wait for it to become healthy before provisioning. The hosted API uses a fixed Docker address for the metadata firewall. Compose run tries to allocate that address a second time. Use exec to start the Identity command inside the existing container. This keeps the web server running.
+
+Existing hosted reviewer accounts are provisioned. For the local production preview, use the following PowerShell block in the terminal with the same $dc settings. Keep host and Docker access restricted. The API reads two lines from standard input. Use distinct synthetic addresses and unique 12–128 character passwords with upper and lower case, a digit and a symbol. Avoid transcripts and shared terminals.
 
 ```powershell
 $previousEncoding = $OutputEncoding
@@ -45,7 +67,7 @@ try {
     foreach ($role in 'BankingOfficer','SupportAgent') {
         $account = Get-Credential -Message "New $role email and password"
         if (!$account) { throw 'Cancelled' }
-        @($account.UserName, $account.GetNetworkCredential().Password) | docker @dc run --rm -T api provision-staff $role
+        @($account.UserName, $account.GetNetworkCredential().Password) | docker @dc exec -T api dotnet WMBank.Api.dll provision-staff $role
         if ($LASTEXITCODE) { throw "Check database, email, role and password policy for $role" }
     }
 } finally {
@@ -64,54 +86,40 @@ A matching account retains its original password. A conflicting role fails. Sign
 - Keys, local files, PostgreSQL and proxy certificates each use persistent volumes. Protect volumes, especially unencrypted data-protection keys and CA material, with host access controls, encrypted EBS and encrypted backups. A stable key ring and application name keep cookies usable across recreations. Environment secrets are visible to privileged Docker operators. Restrict the external env file and never attach expanded Compose output to reports.
 - Before an upgrade, back up PostgreSQL, keys and documents together. Stop writes, review generated migration SQL, build the new image, run the migration job once, then start and check both probes. First installation may log a missing EF history table before it is created. Check the migration exit code and schema. Restore compatible backups if a migration fails. No automatic downgrade is attempted.
 
-## After explicit approval only
+## Hosted assessment operations
 
-1. Use the existing verified AWS account, MFA and a temporary session. Check budget, credits, billing permissions and actual service availability. Do not create permanent keys. AWS CLI v2.32+ supports [console login](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html). Example shell commands below use Bash. Review every placeholder first.
-2. Select ap-south-1. Confirm a Converse-compatible model and inference profile, all routed regions, onboarding and Marketplace terms. Review [Bedrock access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html) and [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html). A candidate India profile is in.anthropic.claude-haiku-4-5-20251001-v1:0. Availability for this account is unverified. Do not activate a paid model without approval.
-3. Create a dedicated private bucket with Block Public Access, owner-enforced ownership, default SSE-S3 and a bucket policy denying non-TLS access. Use a separate operator identity to manage policy, verify the bucket and handle migration. Add an optional restricted standard SNS topic only if approved. Never subscribe customer addresses to a shared operational topic.
+The approved environment uses profile YOUR_PROFILE in ap-south-1. Verify identity and Free Plan status before infrastructure changes. Stop on plan changes, insufficient credits or upgrade requirements.
 
-```bash
-export AWS_REGION=ap-south-1 AWS_PROFILE=wmbank
-aws login --profile wmbank
-aws sts get-caller-identity
-aws bedrock get-inference-profile --inference-profile-identifier "$PROFILE_ID"
-aws s3api create-bucket --bucket "$BUCKET" --create-bucket-configuration LocationConstraint=ap-south-1 --object-ownership BucketOwnerEnforced
-aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-aws s3api put-bucket-encryption --bucket "$BUCKET" --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
-aws s3api get-public-access-block --bucket "$BUCKET"
-# Optional operational topic
-aws sns create-topic --name wmbank-operations
+```powershell
+aws freetier get-account-plan-state --profile YOUR_PROFILE --region us-east-1
 ```
 
-4. Copy [runtime permissions](iam-runtime.example.json) outside Git. Replace all placeholders with the verified bucket, account, profile and exact model ARNs returned by the profile lookup. Include every allowed destination, including a separate sentiment model if selected. Remove unused SNS or Comprehend statements. DetectSentiment is region-constrained with wildcard resource since it has no per-ticket IAM resource. For direct model invocation replace the two profile statements with only the exact supported model ARN. Validate policies with IAM Access Analyzer. The instance role cannot provision infrastructure. See [EC2 trust](iam-trust.example.json).
+- One Canonical Ubuntu 24.04 x86-64 t3.small runs in Standard credit mode on encrypted 16 GiB gp3. Use a single automatic IPv4, TCP 80 and 443, and SSH restricted to the operator's current IPv4. Update DuckDNS if the address changes. Do not expose database or application ports.
+- The instance profile trusts EC2. Use only CheckPrivateBucket, PrivateDocumentsOnly and OperationalSignalOnly from the [example policy](iam-runtime.example.json) with exact resource ARNs. No AI service permissions. IMDSv2 is required with hop limit 2. A Docker firewall rule limits container access to the API's fixed address.
+- S3 uses enforced ownership, all public access blocks, SSE-S3 and an HTTPS-only policy. The standard SNS topic has no subscriptions. A publish receipt confirms acceptance only. The inbox is authoritative.
+- Build locally for linux/amd64, transfer the API and proxy images over pinned SSH and verify checksums. The host runs Docker Engine and Compose from [Docker's Ubuntu repository](https://docs.docker.com/engine/install/ubuntu/). Keep the deployment files separate from the local database, KYC and .env.
+- The host-only wrapper reads a private environment file (mode 600) and layers host.yml over compose.production.yml. The override bounds container logs, pins the API network address and mounts the verified frontend build from ./ui-v2 read-only at /app/wwwroot. Registration and editable KYC forms contain the synthetic-data reminders. Refresh the entire frontend directory together on upgrades, or remove the override when a new API image contains the matching assets. Never print expanded configuration.
+- Use AI__Provider=Groq with openai/gpt-oss-20b and a private server-only GROQ_API_KEY. Storage__Provider=S3 and SNS__Enabled=true use the dedicated Mumbai resources. The host publishes 80 and 443 through Caddy. Keep operator accounts and credentials outside Git.
+
+On the existing host, use these commands for startup and checks.
 
 ```bash
-aws iam create-role --role-name WMBankRuntime --assume-role-policy-document file://docs/iam-trust.example.json
-aws iam put-role-policy --role-name WMBankRuntime --policy-name Portal --policy-document file://runtime.json
-aws iam create-instance-profile --instance-profile-name WMBankRuntime
-aws iam add-role-to-instance-profile --instance-profile-name WMBankRuntime --role-name WMBankRuntime
+cd ~/wmbank
+./dc up -d --wait --no-build
+./dc ps
+curl -fsS https://wmbank.duckdns.org/api/health/live
+curl -fsS https://wmbank.duckdns.org/api/health/ready
 ```
 
-5. Use one x86 Ubuntu LTS instance, for example t3.medium for builds and PostgreSQL, in an existing public subnet with encrypted gp3 root storage. Allow inbound TCP 80 and 443, SSH only from a trusted operator IP if needed, no other inbound ports. Never publish 5432 or 8080. Require IMDSv2. A [metadata hop limit](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html) of 2 can support bridged containers. Limit metadata reachability to the API container using tested host firewall rules before attaching the role. Other containers on the instance are part of the same trust boundary.
+For a planned API restart use `./dc restart api` and repeat the checks. For reviewed migrations, `./dc run --rm -T api migrate` is for first installation before the fixed-IP API is running. Never start a second container on the active API address. The initial production database was created separately from development.
 
-```bash
-aws ec2 run-instances --image-id "$AMI" --instance-type t3.medium --count 1 --subnet-id "$SUBNET" --security-group-ids "$SECURITY_GROUP" --key-name "$SSH_KEY_NAME" --associate-public-ip-address --iam-instance-profile Name=WMBankRuntime --metadata-options HttpTokens=required,HttpPutResponseHopLimit=2 --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeType":"gp3","VolumeSize":30,"Encrypted":true,"DeleteOnTermination":true}}]' --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=WMBank}]'
-```
+Estimated usage at light traffic is about USD 0.71 per day or USD 21.24 per 30 days. Check the actual credit balance and [Free Plan alerts](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/tracking-free-tier-usage.html). Alerts do not enforce a spending cap. A single host has no automatic failover. Termination deletes the database and local volumes. Follow the private inventory for retirement after explicit approval.
 
-6. Verify the AMI root device name and SSH method before launch. Point a controlled DNS hostname to the instance. Install Docker Engine with Compose v2+ from the official [Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/). Transfer a reviewed source archive without secrets. Use a protected file outside the checkout for credentials. Start in Mock and Local mode with SNS off. Caddy obtains a public certificate only when DNS and public ports work. Ensure a public address change after restart is reflected in DNS.
+### Verified hosted workflow
 
-```bash
-umask 077
-# First install only. Never overwrite existing database credentials.
-test ! -e "$HOME/wmbank.env" && sed -e "s/^WM_DB_PASSWORD=.*/WM_DB_PASSWORD=$(openssl rand -hex 32)/" -e "s/^WM_DB_ADMIN_PASSWORD=.*/WM_DB_ADMIN_PASSWORD=$(openssl rand -hex 32)/" -e "s/^SITE_HOST=.*/SITE_HOST=$DOMAIN/" -e 's/^BIND_ADDRESS=.*/BIND_ADDRESS=0.0.0.0/' -e 's/^HTTP_PORT=.*/HTTP_PORT=80/' -e 's/^HTTPS_PORT=.*/HTTPS_PORT=443/' .env.production.example > "$HOME/wmbank.env"
-dc=(docker compose --env-file "$HOME/wmbank.env" -f compose.production.yml)
-"${dc[@]}" config --quiet && "${dc[@]}" build && "${dc[@]}" up -d --wait db && "${dc[@]}" run --rm api migrate && "${dc[@]}" up -d --wait
-curl -fsS "https://$DOMAIN/api/health/live"
-curl -fsS "https://$DOMAIN/api/health/ready"
-```
+The public walkthrough verified registration, login, profile editing, private KYC uploads, approval and rejection timelines, both inbox outcomes and document access restrictions. The existing assigned ticket returned all four Groq outputs. The agent reviewed and submitted the draft manually (HTTP 204). Reloading preserved the customer message and assisted reply. The API and database confirmed resolution. SNS publishing was verified separately without a subscriber.
 
-7. Test login, CSRF, uploads and a restart with synthetic records. Configure S3, AI and optional SNS separately in the protected file. Recreate the API after each change. After explicit inference approval, verify an English synthetic ticket, actual provider provenance, scoring behavior, policy grounding and manual sending. Confirm the in-app inbox still works with SNS unavailable. See [AI configuration](ai-assistant.md). No AWS credentials are mounted into production containers.
-8. Prefer short-retention JSON logs with Docker rotation. If CloudWatch is later enabled, create a dedicated log group, use a short retention period and grant only CreateLogStream and PutLogEvents on its streams. Keep PII, secrets and payloads out. Track EC2 hours, EBS, public IPv4, egress, S3 operations, model tokens, Comprehend, SNS and logging charges. One host avoids a NAT gateway, orchestrator and load balancer but is a single failure domain. There is no HA, automatic failover or managed database backup.
+Use the existing agent account for support checks. A healthy API does not prove inference works. Check all four fields on a synthetic ticket and verify the reply after a manual send.
 
 ## Changing from local storage to S3
 
@@ -122,7 +130,8 @@ Freeze writes, back up PostgreSQL and private files, then enumerate only the cur
 Stop only the intended project. Retain backups and check that no other workload depends on the resources. Stopped EC2 still incurs storage costs. Termination can delete all local data. Only after verifying backups and explicit deletion approval use the relevant commands below. A nonempty bucket requires a separate approved retention and deletion procedure.
 
 ```bash
-"${dc[@]}" down
+export AWS_PROFILE=YOUR_PROFILE AWS_REGION=ap-south-1
+# Stop the stack on the host with ~/wmbank/dc down before using the operator CLI.
 aws ec2 stop-instances --instance-ids "$INSTANCE_ID"
 # Optional final retirement after separate approval
 aws ec2 terminate-instances --instance-ids "$INSTANCE_ID"
@@ -133,7 +142,7 @@ aws iam remove-role-from-instance-profile --instance-profile-name WMBankRuntime 
 aws iam delete-instance-profile --instance-profile-name WMBankRuntime
 aws iam delete-role-policy --role-name WMBankRuntime --policy-name Portal
 aws iam delete-role --role-name WMBankRuntime
-aws logout --profile wmbank
+aws logout --profile YOUR_PROFILE
 ```
 
 Check unused volumes, snapshots, security groups, DNS, public IP allocations, subscriptions, log groups and billing after cleanup.

@@ -1,97 +1,92 @@
 ﻿# WMBank
 
-WMBank lets customers apply for banking products and track their applications. Banking officers review applications and documents, while support agents use an AI assistant to help answer customer questions.
+**Live Application: https://wmbank.duckdns.org**
 
-## Reviewer access
+WMBank lets customers apply for banking products and follow each decision. Officers review applications and documents in one place. Support agents use AI to prepare replies while retaining responsibility for what customers receive.
 
-Use the [sign-in page](http://127.0.0.1:5173/login) for staff accounts. Customers can [register directly](http://127.0.0.1:5173/register).
+**Use synthetic information and documents only.** This assessment does not open accounts or transfer funds. The hosted site is scheduled for retirement by January 17, 2027.
 
-| Role | Email |
+## Reviewer access and workflows
+
+Customers can [register directly](https://wmbank.duckdns.org/register). Reviewers can request staff credentials privately from the project owner and [sign in](https://wmbank.duckdns.org/login). See the [walkthrough](docs/demo-script.md).
+
+| Portal | Workflow |
 | --- | --- |
-| Banking Officer | `officer1@wmbank.com` |
-| Support Agent | `agent1@wmbank.com` |
+| WM Personal | Create a profile, apply for a savings account, credit card or personal loan, upload identity and address proofs, track the timeline and receive approval or rejection notices. Open a support ticket if needed. |
+| WM Operations | Review submitted cases, verify required proofs, request corrections or record a decision. Customers can correct and resubmit returned cases. |
+| WM Assist | Claim a ticket and review its summary, customer sentiment, suggested response and prioritized next steps with reasons. The agent can edit the draft and must explicitly send it. |
 
-On a fresh installation, [Getting started](#getting-started) creates both accounts and displays their passwords in your terminal. For an existing installation, ask the owner for access. For deployment, follow the [staff setup guide](docs/aws-deployment.md#provision-production-staff).
+## Architecture and technology
 
-## Features
-
-- **WM Personal** — Customers manage their profiles, apply for savings accounts, credit cards or personal loans, upload KYC documents, track decisions and receive notifications.
-- **WM Operations** — Officers verify documents, request corrections and approve or reject applications with a reason.
-- **WM Assist** — Agents review ticket summaries, customer sentiment, suggested replies and prioritized next steps. Agents edit and send replies themselves.
-
-Use synthetic customer details and documents for the [three-portal walkthrough](docs/demo-script.md).
-
-## Tech stack
-
-- React, TypeScript, Vite and Tailwind CSS
-- C#, ASP.NET Core 10, Identity and Entity Framework Core
-- PostgreSQL, Docker Compose and xUnit
-
-## Architecture
+React, TypeScript, Vite and Tailwind CSS provide the interface. ASP.NET Core 10 controllers use Identity, Entity Framework Core and Npgsql. Docker Compose runs the application on a single Ubuntu EC2 instance in Mumbai.
 
 ```mermaid
 flowchart LR
-  React --> API[ASP.NET Core]
-  API --> DB[(PostgreSQL)]
-  API -.-> Groq
-  API -.-> AWS[Amazon S3, Bedrock, Comprehend and SNS]
+  Browser[React in browser] -->|HTTPS| Caddy
+  subgraph EC2[Ubuntu EC2]
+    Caddy --> API[ASP.NET Core]
+    API --> DB[(PostgreSQL 17)]
+  end
+  API -->|Private documents| S3[Amazon S3]
+  API -->|Generic decision events| SNS[Amazon SNS]
+  API -->|Redacted ticket context| Groq
 ```
 
-The [architecture guide](docs/architecture.md) covers the database and application lifecycle.
+The hosted assistant uses Groq with `openai/gpt-oss-20b` for all four outputs in one structured request. The server validates responses and keeps manual replies available on failure. Bedrock and Comprehend adapters are inactive because the AWS account restricts inference.
 
-## Getting started
+## Run locally
 
-Install the .NET 10 SDK, Node.js 26 with npm and Docker Desktop. Start Docker Desktop, then run these commands in PowerShell from the repository root.
+Use PowerShell from the repository root with .NET SDK 10, Node.js 26, npm 11 and Docker Desktop running Linux containers.
 
 ```powershell
 . .\dev.ps1
 docker compose up -d --wait db
 dotnet tool restore
 dotnet ef database update --project backend/WMBank.Api
-```
-
-Run this once on a **fresh local database**. Save the generated passwords privately. Running it again generates new values but cannot reset existing accounts.
-
-```powershell
-$staff = @{ BankingOfficer = 'officer1@wmbank.com'; SupportAgent = 'agent1@wmbank.com' }
-foreach ($role in $staff.Keys) {
-    $password = [guid]::NewGuid().ToString('N') + 'Az1!'
-    @($staff[$role], $password) | dotnet run --project backend/WMBank.Api -- provision-staff $role
-    if ($LASTEXITCODE) { throw "Could not create $role" }
-    Write-Host "$role password is $password"
-}
-Remove-Variable password
-```
-
-Start the API in the same terminal. For Groq, [configure the ignored .env file](docs/ai-assistant.md#groq-setup) once and restart in a fresh terminal.
-
-```powershell
 dotnet run --project backend/WMBank.Api
 ```
 
-In a second PowerShell terminal, start the frontend from the repository root.
+In a second terminal at the repository root, start Vite.
 
 ```powershell
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Open [WMBank](http://127.0.0.1:5173). The local setup uses private file storage and a rule-based mock assistant. No AWS account is required.
+Open [local registration](http://127.0.0.1:5173/register) or [service status](http://127.0.0.1:5173/status). For local staff accounts, follow [staff setup](docs/aws-deployment.md#local-development-staff).
+
+The first command creates an ignored `.env` with a generated database password. Keep it while the database volume exists. Local files and the deterministic Mock assistant work without cloud credentials. For optional [Groq setup](docs/ai-assistant.md#groq-setup), edit these entries privately and restart the API in a fresh terminal.
+
+```dotenv
+AI__Provider=Groq
+AI__ModelId=openai/gpt-oss-20b
+GROQ_API_KEY=<your-private-key>
+```
 
 ## Testing
 
-All 57 xUnit tests passed in the last verified run. Leave PostgreSQL running, stop the API with Ctrl+C and run the following in the same terminal.
+Stop the local API, leave PostgreSQL running and use the API terminal.
 
 ```powershell
-dotnet test
+dotnet build
+dotnet test --no-build
+npm.cmd --prefix frontend run lint
+npm.cmd --prefix frontend run build
 ```
 
-## Groq and AWS
+All 57 xUnit tests passed. Integration tests use disposable PostgreSQL databases and simulated providers. The [hosted walkthrough](docs/requirements.md) separately verified all nine requirements with synthetic data.
 
-WMBank supports Amazon S3 for private documents, Bedrock for AI assistance, Comprehend for sentiment analysis and SNS for optional operational notifications.
+## Security and limits
 
-Groq provides all four assistant features in one request using `openai/gpt-oss-20b` by default. Live Groq inference was verified for all four features. The default local configuration uses Mock, and automated tests simulate provider responses.
+Identity uses HttpOnly cookies, antiforgery tokens, login throttling and server-side role and ownership checks. Approval requires verified proofs. Files are validated and served through authorized endpoints. The PostgreSQL inbox records decisions. SNS carries a generic event without customer details.
 
-AWS account access is restored. Comprehend and Bedrock inference remain restricted. AWS deployment is pending.
+This single-host deployment has no automatic failover. Upload checks do not scan for malware. Email verification, password recovery and MFA are deferred. Redaction is best effort, and an agent must check AI output.
 
-See the [AI configuration guide](docs/ai-assistant.md) and [AWS deployment guide](docs/aws-deployment.md).
+## Repository
+
+| Path | Contents |
+| --- | --- |
+| `backend/WMBank.Api/` | Controllers, services, models, configuration and migrations |
+| `frontend/src/` | React portals, forms, routes and API client |
+| `tests/WMBank.Tests/` | Unit and integration tests |
+| `docs/` | [Architecture and ER diagrams](docs/architecture.md), [deployment](docs/aws-deployment.md), [code guide](docs/codebase-guide.md) and [learning log](docs/learning-log.md) |

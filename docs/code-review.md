@@ -1,6 +1,6 @@
-﻿# Milestone 7 review
+# Milestone 7 review
 
-Scope covers handwritten API startup, configuration, controllers, models, DTOs, EF mappings, services and interfaces, React pages, helpers, styles, package manifests and deployment files. Generated migrations and lockfiles are reference material. Preserve prior uncommitted 6A work when comparing with HEAD.
+Scope covers handwritten API startup, configuration, controllers, models, DTOs, EF mappings, services and interfaces, React pages, helpers, styles, package manifests and deployment files. Generated migrations and lockfiles are reference material. Final cleanup removed empty scaffold placeholders and the unused coverage collector. See [progress](progress.md) for verification.
 
 ## Applied changes
 
@@ -26,4 +26,4 @@ No compelling unused package or speculative layer surfaced in manual review. Sho
 - ApplicationWorkflow.DecideAsync and SaveAsync retain role-scoped loading, transition checks, mandatory proofs, version checks and atomic history and inbox writes. A stale tab must never overwrite another decision.
 - TicketService.ReplyAsync and AssistanceService.AnalyzeAsync keep assignment, version checks, minimized context, output validation and manual send. Provider interfaces isolate SDK calls and support offline tests.
 - Dockerfile, compose.production.yml and Caddyfile keep non-root web processes, explicit migrations, isolated networks and persistent database, key, file and certificate volumes. Keep development secrets separate. The database role still owns application objects. Further splitting migration and runtime grants needs deployment testing.
-- IAM examples use placeholders. Remove unused permissions and confirm profile, destination models, region and role credentials before any live run. No live permissions or cross-region access inferred. Local file signatures cannot detect malware. Redaction cannot guarantee removal of every identifier. Use synthetic data only.
+- IAM examples use placeholders. The hosted API only requires the scoped S3 and SNS permissions. Local file signatures cannot detect malware. Redaction cannot guarantee removal of every identifier. Use synthetic data only.

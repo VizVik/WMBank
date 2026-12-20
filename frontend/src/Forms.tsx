@@ -48,6 +48,7 @@ export function AuthForm({ register, restore }: { register: boolean; restore: ()
     <form onSubmit={submit}>
       <h2>{title}</h2>
       {!register && location.state?.registered && <p role="status">Profile created. Sign in to continue.</p>}
+      {register && <small>Use synthetic details only. Do not enter real personal information.</small>}
       {register && <Field name="fullName" label="Full name" autoComplete="name" maxLength={100} required />}
       <Field name="email" label="Email address" type="email" autoComplete="username" maxLength={254} required />
       <Field name="password" label="Password" type="password" maxLength={128} required

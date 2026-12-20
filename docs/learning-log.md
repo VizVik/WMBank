@@ -1,5 +1,7 @@
 # WMBank learning log
 
+Earlier entries describe checks at the time. Use [progress](progress.md) for final results and the [deployment guide](aws-deployment.md) for current instructions.
+
 ## Milestone 1 foundation
 
 **Study goal** — Explain how the API can be alive while PostgreSQL is unavailable.
@@ -382,3 +384,91 @@ The AWS SDK handles service requests and signing. Its credential provider chain 
 **Exercises.** Try “1. Check status” in the display expression and expect “Check status”. Inspect the synthetic test demand and confirm it appears only in user content.
 
 **Interview checks.** Who decides applications? Officers. Who replaces documents? Customers. Why version instructions? To trace behavior changes. Why a native ordered list? It owns numbering and conveys order to assistive tools. Does the test guarantee model compliance? No, it verifies the request, so human review still matters.
+
+## AWS deployment checkpoint
+
+**Essential behavior.** A private bucket holds proof bytes. SNS carries only an operational signal. The inbox stays authoritative even when nobody subscribes. A successful publish proves acceptance only.
+
+**Study** [S3FileStorage.CheckPrivacyAsync](../backend/WMBank.Api/Services/S3FileStorage.cs), [SnsDecisionEvents.PublishAsync](../backend/WMBank.Api/Services/DecisionEvents.cs), [EC2 trust](iam-trust.example.json) and [runtime actions](iam-runtime.example.json). Use only S3 and SNS permissions for this deployment.
+
+**Flow.** The operator published synthetic JSON to SNS and received a message ID. There were zero subscribers. The hosted application path has not run. Later, DecideAsync should save the decision and inbox before calling PublishAsync.
+
+**Learn** that C# await suspends work like Python await. Recognize IAM JSON Version and Statement boilerplate. Study temporary instance credentials later. A file that looks valid can fail parsing when it starts with invisible bytes. A BOM-aware reader accepted the old examples while strict UTF-8 JSON parsing rejected them. Removing the marker preserved permissions.
+
+**Exercises.** Verify the corrected JSON starts with byte 0x7B. Inspect the SNS payload and expect only event and version.
+
+**Interview checks.** Why private S3? To require authorized retrieval. What does trust control? Who assumes the role. What does runtime policy control? Allowed actions and resources. Why avoid permanent keys? Instance credentials rotate. Does an SNS receipt prove delivery? No.
+
+## Mumbai hosting checkpoint
+
+**Essential behavior.** The EC2 role gives temporary access to the KYC prefix and topic. Copying a deployment profile into Docker would expose administrator credentials. The role and container metadata filter reduce that risk. A single server keeps the assessment affordable but its root disk holds the database.
+
+**Study** [CloudServices.Register](../backend/WMBank.Api/Configuration/CloudServices.cs), [production services and volumes](../compose.production.yml), [Caddy reverse_proxy](../Caddyfile) and [Program migration branch](../backend/WMBank.Api/Program.cs). The Docker build publishes the frontend and API. The migrate command opens a service scope, resolves the EF context, applies migrations to private PostgreSQL and exits. The database history query returned five rows.
+
+**Concepts.** Dependency injection supplies an AWS SDK client like a FastAPI dependency. The C# await using scope releases resources like C++ RAII. Recognize Compose mounts and port mappings. Study IMDS hop limits and Docker firewall ordering later.
+
+**Exercises.** Inspect Compose for host ports and expect only Caddy. Check the database migration count and expect five. **Interview checks.** Why Standard? Avoid surplus credit charges. Why gp3 encryption? Protect stored bytes. Why verify SSH fingerprints? Authenticate the remote host. Why persist Data Protection keys? Preserve cookie validity. Why build locally? Keep compilation off the small instance.
+
+### Public verification
+
+A customer uploads a synthetic PNG over HTTPS. [Caddy](../Caddyfile) forwards the request to the API. [DocumentsController.Download](../backend/WMBank.Api/Controllers/DocumentsController.cs) later scopes the lookup by user, then [S3FileStorage.ReadAsync](../backend/WMBank.Api/Services/S3FileStorage.cs) checks privacy before reading the object. The owner received identical bytes. A different customer received 404. Compare that result with the 403 on the officer queue, where the entire role is disallowed. A successful health probe alone would not have demonstrated either permission check.
+
+## Compose run and exec
+
+**Essential behavior.** A one-off container inherited the fixed API address and Docker rejected it before the C# entry point ran. Compose exec starts another process in the existing container, like starting a second Python process on the same machine. It shares the network and avoids a second address allocation.
+
+**Read in order** — [production service](../compose.production.yml), [host overrides and staff command](aws-deployment.md#provision-production-staff), [Program argument handling](../backend/WMBank.Api/Program.cs) and [IdentitySetup.ProvisionStaffAsync](../backend/WMBank.Api/Services/IdentitySetup.cs).
+
+**Flow.** The private prompt pipes email and password over pinned SSH to exec -T. The command reads standard input, checks the role, creates the account and membership transactionally, then returns before opening a web listener. The running web process stays available.
+
+**Concepts.** The C# await using scope is like Python async with or C++ RAII. Recognize Compose flags as operator plumbing. Study the relationship between the fixed address and the metadata firewall later.
+
+**Exercises.** Inspect the web network for one API address. Inspect the two editable file inputs for the shared description. **Interview checks.** Why did run fail? Address collision. Why exec? It reuses the container. Why -T? Non-interactive input. Why no second listener? Program returns after provisioning. Why check orphan users? A failed setup needs verified account state before retrying.
+
+## Hosted support diagnostics
+
+**Essential distinction.** A completed web request can still mean the provider was unavailable. Waiting longer for a missing heading cannot change that outcome.
+
+**Study** [GroqAssistant.GenerateAsync](../backend/WMBank.Api/Services/GroqAssistant.cs), [AssistanceService.Attempt and AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs), and [Assistance](../frontend/src/Assistance.tsx). The adapter checks HTTP success. The service catches provider failures and returns an audit outcome. React renders the summary only when generation exists. The agent must explicitly submit a reply.
+
+**Concepts.** A nullable C# result is like a Python Optional or C++ std::optional. Check it before using its contents. Recognize Playwright waitFor as browser synchronization. Study redacted tracing later.
+
+**Exercises.** Replay Unavailable and expect a manual-reply warning. Replay Complete and verify that insertion alone creates no message.
+
+**Interview checks.** Why 401? Groq rejected authentication. Why no summary? Generation was absent. Why check two statuses? Provider and application success differ. Why avoid raw traces? They can contain credentials or customer data. Why resume? Replaying writes would duplicate work.
+
+## Hosted support recovery
+
+**Essential behavior.** Replaying the entire test would duplicate applications. Resume the assigned ticket and check its state before writing.
+
+**Study the request flow.** [Assistance](../frontend/src/Assistance.tsx) asks for analysis. [AssistanceService.AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs) returned Complete. Inserting the draft changed only the editor. The agent clicked Send reply, [TicketService.ReplyAsync](../backend/WMBank.Api/Services/TicketService.cs) checked the analysis and versions, and the server returned 204. Reload and resolution confirmed the change.
+
+**Concepts.** A C# Task resembles a JavaScript Promise. Awaiting an HTTP request tells you it finished. Inspect its status and payload to understand the result. Recognize browser locator boilerplate. Study optimistic concurrency later.
+
+**Exercises.** Find the separate insert and submit handlers. Expect only submit to write a message. Compare the two analysis audit outcomes and expect one failure followed by one success.
+
+**Interview checks.** Does model discovery prove inference? No. What proves generation? Complete and validated fields. Why check before sending? Drafts may be inaccurate. What does 204 mean? Successful request without a response body. What proves persistence? Reloaded history and the stored assisted message.
+
+## Final submission review
+
+**Essential behavior.** A green readiness probe means the database responds. It cannot prove a ticket gets a usable answer. We checked a synthetic conversation separately so an invalid provider key could not pass as a successful workflow.
+
+**Study these three sections in request order.**
+
+1. [Support.tsx, Conversation](../frontend/src/Support.tsx) hosts the assistance panel and editable reply form.
+2. [AssistanceService.AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs) handles the agent's analyze request, checks the ticket and coordinates generation.
+3. [GroqAssistant.GenerateAsync](../backend/WMBank.Api/Services/GroqAssistant.cs) requests structured output. The service returns the result to the panel. Only a separate messages request saves a reviewed reply.
+
+**C# to learn.** Task<T> represents a result available later, like a C++ future. Awaiting it resembles await in a Python FastAPI handler. CancellationToken lets work stop when the caller disconnects. Recognize dependency injection registration as framework boilerplate. Study cancellation and concurrent ticket updates later.
+
+**Design trade-off.** Sending a suggestion immediately saves a click but could promise a decision the agent cannot make. Keeping generation separate from sending lets the agent correct errors and reply manually during an outage.
+
+**Exercises.** In local Mock mode, insert a draft and reload before sending. Expect no new message in history. Compare the filenames in the built index.html with dist/assets. Expect a matching script and stylesheet.
+
+**Interview questions**
+
+1. Why check readiness separately from liveness? A running process can lose database access.
+2. Why compare asset bytes? A successful HTTP response could serve an older build.
+3. Why isolate provider code? Tests can simulate errors without network calls.
+4. Why keep the key server-side? Visitors can read client bundles.
+5. Why reload the thread? It checks the saved reply independently of editor state.

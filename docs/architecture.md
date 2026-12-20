@@ -1,4 +1,4 @@
-﻿# Architecture
+# Architecture
 One ASP.NET Core process hosts a controller-based modular monolith. AuthController delegates to Identity and CustomerRegistration. ProfileController restricts access by Customer role and authenticated user ID. The profile shares its key with AspNetUsers. IdentitySetup initializes roles and optional Development staff.
 
 ```mermaid
@@ -15,9 +15,9 @@ flowchart LR
 
 Dependency injection constructs a scoped DbContext per request. It inherits IdentityDbContext to supply the user and role schema. Migrations run explicitly. Liveness skips dependencies. Readiness uses EF CanConnectAsync and returns only a status. It does not validate schema currency.
 
-React restores the session via GET /api/auth/me. Each write obtains a fresh request token from GET /api/auth/csrf. MVC checks it against the antiforgery cookie and principal. The three React shells contain no privileged data. Protect each future staff API separately.
+React restores the session via GET /api/auth/me. Each write obtains a fresh request token from GET /api/auth/csrf. MVC checks it against the antiforgery cookie and principal. React filters routes for usability. The API checks roles and access to individual records.
 
-Use same-origin HTTPS in deployment. Configure allowed hosts, trusted proxy handling, database TLS and external secrets before deployment. The local Compose account initializes the cluster and is unsuitable for production. Probes share a fixed-window limit per process. Credential endpoints share a per-IP limit. Vite presents a single loopback IP. Configurable private storage and AI providers sit behind injected interfaces.
+Caddy provides same-origin HTTPS and forwards requests over a private Docker network. The local Compose account initializes the cluster and is unsuitable for production. Probes share a fixed-window limit per process. Credential endpoints share a per-IP limit. Vite presents a single loopback IP. Configurable private storage and AI providers sit behind injected interfaces.
 
 ## Milestone 3 data model
 
@@ -160,9 +160,9 @@ Send version in each existing-ticket POST. Messages include body and optionally 
 
 ## SNS and decision consistency
 
-Live delivery is deferred. The optional SNS adapter publishes a fixed application.decision.recorded signal after approval, rejection or a correction request commits. No account identifier, reference, reason or outcome is passed to the publisher. A five-second cancellation budget and up to one SDK retry limit the attempt. Failures produce a generic warning. There is no guaranteed delivery, replay or deduplication. Crashes can lose a signal and retries may duplicate it. The PostgreSQL inbox remains authoritative. For a later deployment, put sanitized event metadata into a transactional outbox alongside the banking decision. A worker can publish after commit to a restricted topic with bounded retries, event IDs and duplicate-tolerant subscribers. Keep customer identifiers, addresses, decision details and files out of shared events. No outbox, AWS topic, subscriptions or external delivery currently exist.
+The hosted SNS adapter publishes a fixed application.decision.recorded signal after approval, rejection or a correction request commits. No account identifier, reference, reason or outcome is passed to the publisher. A five-second cancellation budget and up to one SDK retry limit the attempt. Failures produce a generic warning. There is no guaranteed delivery, replay or deduplication. Crashes can lose a signal and retries may duplicate it. The PostgreSQL inbox remains authoritative. For a later deployment, put sanitized event metadata into a transactional outbox alongside the banking decision. A worker can publish after commit to a restricted topic with bounded retries, event IDs and duplicate-tolerant subscribers. Keep customer identifiers, addresses, decision details and files out of shared events. The topic has no subscriptions. Publishing was verified. There is no outbox.
 
-## Milestone 6A runtime
+## Hosted runtime
 
 ```mermaid
 flowchart LR
@@ -171,8 +171,8 @@ flowchart LR
   API -->|private network| PostgreSQL
   API --> Keys[Persistent cookie keys]
   API --> Storage[Local volume or private S3]
-  API --> AI[Mock or Bedrock with optional Comprehend]
-  API -. after commit .-> SNS[Optional operational topic]
+  API --> AI[Groq hosted, Mock locally]
+  API -. after commit .-> SNS[Amazon SNS]
 ```
 
 The multi-stage Dockerfile publishes a single-origin application. Caddy forwards scheme and client address from a single configured IP. Controllers precede the SPA fallback. Database migrations run as an explicit one-off command. Liveness checks process health. Readiness uses the existing EF probe. Neither probe calls AWS.

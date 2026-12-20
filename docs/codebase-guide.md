@@ -1,4 +1,4 @@
-﻿# Reading WMBank
+# Reading WMBank
 
 Follow one request before reading every class. The links below are in study order.
 
@@ -9,7 +9,7 @@ Follow one request before reading every class. The links below are in study orde
 5. **KYC** — DocumentService.UploadAsync checks editability, size, extension, MIME and signature. IFileStorage writes a private generated key. PostgreSQL holds metadata. Replacement involves two systems, so cleanup can fail. DocumentsController authorizes reads before returning bytes. Inspect VerifyAsync for officer decisions.
 6. **Support** — TicketsController scopes customer conversations. SupportController handles the agent queue. [TicketService](../backend/WMBank.Api/Services/TicketService.cs) moves Open to InProgress on claim. Agent replies move to AwaitingCustomer. A customer reply on an assigned case restores InProgress. Resolved tickets must reopen, clearing assignment.
 7. **Assistance** — [AssistanceService.AnalyzeAsync](../backend/WMBank.Api/Services/AssistanceService.cs) checks assignment and version. SupportContextBuilder limits and redacts input. Sentiment uses the latest customer text. Generation separates trusted instructions and policies from ticket data. Validate checks lengths, allowed policy IDs and ordered action codes. A timeout can leave partial results. The agent edits and sends explicitly. ReplyAsync checks analysis, ticket and linked application versions.
-8. **Deployment** — Configuration/AiSettings.cs selects Mock or Bedrock generation with Comprehend or Bedrock sentiment. CloudServices.Register selects Local or S3 and optional SNS. SDK clients resolve credentials externally. Dockerfile builds Vite and publishes .NET. Caddy terminates HTTPS for the same-origin SPA and API. Compose keeps PostgreSQL private and persists files, certificates, database and cookie protection keys. Run migrations explicitly before startup. See [runbook](aws-deployment.md).
+8. **Deployment** — Configuration/AiSettings.cs selects hosted Groq, local Mock or optional Bedrock generation with Comprehend or Bedrock sentiment. CloudServices.Register selects Local or S3 and optional SNS. SDK clients resolve credentials externally. Dockerfile builds Vite and publishes .NET. Caddy terminates HTTPS for the same-origin SPA and API. Compose keeps PostgreSQL private and persists files, certificates, database and cookie protection keys. Run migrations explicitly before startup. See [runbook](aws-deployment.md).
 
 ## Interview priorities
 
