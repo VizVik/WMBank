@@ -1,8 +1,8 @@
-﻿# WMBank handoff
+# WMBank handoff
 
 ## Submission status
 
-The [public application](https://wmbank.duckdns.org) runs on AWS in Mumbai. The [requirements matrix](docs/requirements.md) maps all nine assessment requirements to implementation and evidence. The hosted walkthrough used synthetic data. The planned retirement deadline is January 17, 2027. Cleanup requires separate owner approval.
+The [public application](https://wmbank.duckdns.org) runs on AWS in Mumbai. The [requirements matrix](docs/requirements.md) maps all nine assessment requirements to implementation and evidence. The hosted walkthrough used synthetic data. See the [technical report](docs/WMBank_Technical_Documentation.pdf) and [local walkthrough](docs/WMBank-Walkthrough.mp4). Cleanup requires separate owner approval.
 
 ## Scope and architecture
 

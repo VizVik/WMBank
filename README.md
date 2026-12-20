@@ -1,40 +1,29 @@
-﻿# WMBank
+# WMBank
 
-**Live Application: https://wmbank.duckdns.org**
+**[Live application](https://wmbank.duckdns.org) · [Technical documentation (PDF)](docs/WMBank_Technical_Documentation.pdf) · [Watch the walkthrough (MP4, 3:22)](docs/WMBank-Walkthrough.mp4)**
 
-WMBank lets customers apply for banking products and follow each decision. Officers review applications and documents in one place. Support agents use AI to prepare replies while retaining responsibility for what customers receive.
+WMBank lets customers apply for banking products and track their applications. Banking officers review applications and documents, while support agents use an AI assistant to help answer customer questions.
 
-**Use synthetic information and documents only.** This assessment does not open accounts or transfer funds. The hosted site is scheduled for retirement by January 17, 2027.
+## Reviewer access
 
-## Reviewer access and workflows
+Customers can [register directly](https://wmbank.duckdns.org/register). Banking Officers and Support Agents can [sign in](https://wmbank.duckdns.org/login) with the credentials shared privately by the project owner.
 
-Customers can [register directly](https://wmbank.duckdns.org/register). Reviewers can request staff credentials privately from the project owner and [sign in](https://wmbank.duckdns.org/login). See the [walkthrough](docs/demo-script.md).
+## Features
 
-| Portal | Workflow |
-| --- | --- |
-| WM Personal | Create a profile, apply for a savings account, credit card or personal loan, upload identity and address proofs, track the timeline and receive approval or rejection notices. Open a support ticket if needed. |
-| WM Operations | Review submitted cases, verify required proofs, request corrections or record a decision. Customers can correct and resubmit returned cases. |
-| WM Assist | Claim a ticket and review its summary, customer sentiment, suggested response and prioritized next steps with reasons. The agent can edit the draft and must explicitly send it. |
+- **WM Personal** — Manage a profile, apply for a savings account, credit card or personal loan, upload KYC documents and track decisions in the inbox.
+- **WM Operations** — Review applications, verify documents, request corrections and approve or reject cases.
+- **WM Assist** — Read ticket summaries, check customer sentiment and review suggested replies and prioritized actions. Agents edit and send replies themselves.
 
-## Architecture and technology
+## Tech stack
 
-React, TypeScript, Vite and Tailwind CSS provide the interface. ASP.NET Core 10 controllers use Identity, Entity Framework Core and Npgsql. Docker Compose runs the application on a single Ubuntu EC2 instance in Mumbai.
+- React, TypeScript, Vite and Tailwind CSS
+- C#, ASP.NET Core 10, Identity, Entity Framework Core and PostgreSQL
+- Docker Compose, Caddy, AWS EC2, S3 and SNS
+- Groq with `openai/gpt-oss-20b` on the hosted site
 
-```mermaid
-flowchart LR
-  Browser[React in browser] -->|HTTPS| Caddy
-  subgraph EC2[Ubuntu EC2]
-    Caddy --> API[ASP.NET Core]
-    API --> DB[(PostgreSQL 17)]
-  end
-  API -->|Private documents| S3[Amazon S3]
-  API -->|Generic decision events| SNS[Amazon SNS]
-  API -->|Redacted ticket context| Groq
-```
+The video follows one application across all three roles using the local Mock assistant. The [hosted walkthrough](docs/requirements.md) verified all nine requirements, including live Groq inference.
 
-The hosted assistant uses Groq with `openai/gpt-oss-20b` for all four outputs in one structured request. The server validates responses and keeps manual replies available on failure. Bedrock and Comprehend adapters are inactive because the AWS account restricts inference.
-
-## Run locally
+## Getting started
 
 Use PowerShell from the repository root with .NET SDK 10, Node.js 26, npm 11 and Docker Desktop running Linux containers.
 
@@ -74,19 +63,8 @@ npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run build
 ```
 
-All 57 xUnit tests passed. Integration tests use disposable PostgreSQL databases and simulated providers. The [hosted walkthrough](docs/requirements.md) separately verified all nine requirements with synthetic data.
+All 57 xUnit tests passed. Integration tests use isolated PostgreSQL databases and simulated AI providers.
 
-## Security and limits
+## Documentation
 
-Identity uses HttpOnly cookies, antiforgery tokens, login throttling and server-side role and ownership checks. Approval requires verified proofs. Files are validated and served through authorized endpoints. The PostgreSQL inbox records decisions. SNS carries a generic event without customer details.
-
-This single-host deployment has no automatic failover. Upload checks do not scan for malware. Email verification, password recovery and MFA are deferred. Redaction is best effort, and an agent must check AI output.
-
-## Repository
-
-| Path | Contents |
-| --- | --- |
-| `backend/WMBank.Api/` | Controllers, services, models, configuration and migrations |
-| `frontend/src/` | React portals, forms, routes and API client |
-| `tests/WMBank.Tests/` | Unit and integration tests |
-| `docs/` | [Architecture and ER diagrams](docs/architecture.md), [deployment](docs/aws-deployment.md), [code guide](docs/codebase-guide.md) and [learning log](docs/learning-log.md) |
+[Editable report (HTML)](docs/WMBank_Technical_Documentation.html) · [Architecture](docs/architecture.md) · [AWS deployment](docs/aws-deployment.md) · [AI assistant](docs/ai-assistant.md) · [Code guide](docs/codebase-guide.md)

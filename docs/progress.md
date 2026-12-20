@@ -14,4 +14,4 @@ All [nine requirements](requirements.md) passed the hosted synthetic walkthrough
 
 Removed five unused directory placeholders and the unused coverage collector. The backend built without warnings or errors. All 57 tests passed. Frontend lint, forced TypeScript compilation and the production build passed. The public login HTML, JS and CSS matched the build byte for byte, including the registration and upload reminders. HTTP redirected to HTTPS. Login, liveness, database readiness and antiforgery returned HTTP 200.
 
-No new rollout was needed. Keep credentials private, monitor credits and arrange approved retirement by January 17, 2027. See [operations and limitations](aws-deployment.md).
+No new rollout was needed. Keep credentials private, monitor credits and obtain approval before cleanup. See [operations and limitations](aws-deployment.md).
